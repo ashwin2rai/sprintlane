@@ -69,14 +69,15 @@ test('moves by tap from details', async ({ page }) => {
   await openPlanning(page)
   await row(page, 'Organize reference materials').tap()
   await page.getByRole('button', { name: /Backlog · Move/ }).tap()
-  await page.getByRole('button', { name: 'Sprint 02' }).tap()
+  await page.getByRole('button', { name: 'Sprint 02', exact: true }).tap()
   await closeTop(page)
   await expect(count(page, 'Sprint 02')).toHaveText('4')
 })
 
 test('the full sprint lifecycle, with history intact', async ({ page }) => {
   await openPlanning(page)
-  await page.getByRole('button', { name: 'Start Sprint 02' }).tap()
+  // Marked aria-disabled but still tappable, so that it can explain itself.
+  await page.getByRole('button', { name: 'Start Sprint 02' }).tap({ force: true })
   await expect(page.getByText('Close Sprint 01 before starting')).toBeVisible()
 
   const openClose = () => page.getByRole('button', { name: 'Close Sprint 01' }).tap()

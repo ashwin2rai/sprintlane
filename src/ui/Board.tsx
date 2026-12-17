@@ -102,8 +102,6 @@ const Columns = ({ sprint }: { sprint: Sprint }) => {
           setStop(el.scrollLeft > (el.scrollWidth - el.clientWidth) / 2 ? 1 : 0)
         }}
       >
-        <span className="snap" aria-hidden="true" />
-        <span className="snap" aria-hidden="true" />
         {STATUSES.map((status) => {
           const tickets = lane(workspace, sprint.id, status)
           const target = drag && !drag.outside && drag.over === status

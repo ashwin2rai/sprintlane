@@ -120,9 +120,14 @@ test.describe('one-tap actions', () => {
   test('advance twice, undo, and survive reload', async ({ page }) => {
     await openApp(page)
     const title = 'Update documentation'
-    await page.getByRole('button', { name: `Start: ${title}` }).tap()
+    // Raw taps: locator.tap() may itself scroll a card that is still animating.
+    const tapAction = async (name: string) => {
+      const { box } = await centre(page.getByRole('button', { name: `${name}: ${title}` }))
+      await page.touchscreen.tap(box.x + box.width - 14, box.y + box.height - 14)
+    }
+    await tapAction('Start')
     expect((await titles(laneOf(page, 'in_progress'))).at(-1)).toBe(title)
-    await page.getByRole('button', { name: `Complete: ${title}` }).tap()
+    await tapAction('Complete')
     await expect(page.getByText('3 of 8 completed')).toBeVisible()
     expect((await titles(laneOf(page, 'completed')))[0]).toBe(title)
     expect(await boardLeft(page)).toBe(0)

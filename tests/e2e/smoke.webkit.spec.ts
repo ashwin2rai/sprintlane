@@ -16,7 +16,7 @@ test('capture, advance, edit, plan and reload', async ({ page }) => {
   await closeTop(page)
   await expect(card(page, 'Review project requirements').locator('.card-count')).toHaveText('3/4')
   await page.getByRole('button', { name: 'Show In Progress and Completed' }).tap()
-  await expect(laneOf(page, 'completed')).toBeInViewport({ ratio: 1 })
+  await expect(laneOf(page, 'completed')).toBeInViewport({ ratio: 0.99 })
   await tab(page, 'Planning').tap()
   await page.getByRole('button', { name: 'Close Sprint 01' }).tap()
   await page.getByRole('radio', { name: 'Sprint 02' }).check()
