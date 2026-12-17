@@ -136,6 +136,30 @@ test('a burst of changes followed by an instant refresh loses nothing', async ({
   expect((await titles(laneOf(page, 'todo'))).slice(4)).toEqual(names)
 })
 
+test('changes made in the same instant as a reload are kept', async ({ page }) => {
+  await openApp(page)
+  for (let round = 0; round < 4; round++) {
+    const reloaded = page.waitForEvent('load')
+    await page.evaluate(() => {
+      for (const b of [...document.querySelectorAll<HTMLElement>('[aria-label^="Start: "]')]) {
+        b.click()
+      }
+      location.reload()
+    })
+    await reloaded
+    await expect(laneOf(page, 'in_progress').locator('.card')).toHaveCount(6)
+    const back = page.waitForEvent('load')
+    await page.evaluate(() => {
+      const all = [...document.querySelectorAll<HTMLElement>('[aria-label^="Return to To Do: "]')]
+      for (const b of all.slice(2)) b.click()
+      location.reload()
+    })
+    await back
+    await expect(laneOf(page, 'in_progress').locator('.card')).toHaveCount(2)
+  }
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('sprintlane:unsaved'))).toBeNull()
+})
+
 test('the menu reports local storage and offers backup controls', async ({ page }) => {
   await openApp(page)
   await menu(page)

@@ -73,6 +73,7 @@ export const indexedDbStorage = ({
   channel,
   now = () => new Date().toISOString(),
 }: Environment): WorkspaceStorage => {
+  const writer = Math.random().toString(36).slice(2)
   let db: IDBDatabase | null = null
 
   const drop = () => {
@@ -137,6 +138,8 @@ export const indexedDbStorage = ({
   }
 
   return {
+    writer,
+
     initializeDatabase: () => withDb(async () => undefined),
 
     loadWorkspace: () =>
@@ -178,7 +181,7 @@ export const indexedDbStorage = ({
                   : (tx.error as DOMException),
               )
             const write = (revision: number) => {
-              const record = { workspace, sampleBanner, revision, savedAt: now() }
+              const record = { workspace, sampleBanner, revision, savedAt: now(), writer }
               store.put(record, KEY)
               saved = record
             }
@@ -228,6 +231,7 @@ const readRecord = (value: unknown): LoadResult => {
         sampleBanner: record?.sampleBanner === true,
         revision: revisionOf(record),
         savedAt: typeof record?.savedAt === 'string' ? record.savedAt : '',
+        writer: String(record?.writer),
       },
     }
   } catch (e) {

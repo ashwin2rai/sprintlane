@@ -10,6 +10,8 @@ export interface StoredRecord extends Snapshot {
   /** Counts saves. A tab may only overwrite the revision it last saw. */
   revision: number
   savedAt: string
+  /** Identifies the page that saved it. */
+  writer: string
 }
 
 export type LoadResult =
@@ -36,6 +38,8 @@ export interface StorageStatus {
 }
 
 export interface WorkspaceStorage {
+  /** This page's identity, stamped on everything it saves. */
+  readonly writer: string
   initializeDatabase(): Promise<void>
   loadWorkspace(): Promise<LoadResult>
   /**

@@ -3,6 +3,7 @@ import { demoWorkspace } from '../data/demo'
 import { emptyWorkspace } from '../domain/operations'
 import { DomainError, type Ctx, type Workspace } from '../domain/types'
 import { Autosave, type SaveState } from '../storage/autosave'
+import type { HandoverStore } from '../storage/handover'
 import type { LegacyStorage } from '../storage/legacy'
 import type { Startup } from '../storage/startup'
 import { StorageError, type Snapshot, type StoredRecord, type WorkspaceStorage } from '../storage/types'
@@ -36,18 +37,21 @@ export class AppStore {
   private toastId = 0
   private autosave: Autosave
   private legacyPending = false
+  private handedOver = false
   private askedForPersistence = false
 
   constructor(
     private readonly storage: WorkspaceStorage,
     private readonly legacy: LegacyStorage,
+    private readonly handover: HandoverStore,
     readonly ctx: Ctx,
     startup: Startup,
   ) {
     const base = { unreadable: null, undo: null, toast: null, generation: 0 }
     const saved: SaveState = { phase: 'saved', message: null, lastSavedAt: null }
     if (startup.kind === 'ready') {
-      const { workspace, sampleBanner, savedAt } = startup.record
+      const { workspace, sampleBanner } = startup.resume?.snapshot ?? startup.record
+      const { savedAt } = startup.record
       this.state = {
         ...base,
         workspace,
@@ -74,10 +78,15 @@ export class AppStore {
     }
     this.autosave = new Autosave(
       storage,
-      startup.kind === 'ready' ? startup.record.revision : 0,
+      startup.kind === 'ready' ? (startup.resume ?? startup.record).revision : 0,
       (patch) => this.onSaveState(patch),
     )
     if (startup.kind === 'unsaved') this.autosave.schedule(startup.snapshot)
+    if (startup.kind === 'ready') {
+      this.handedOver = startup.resume !== undefined
+      if (startup.resume) this.autosave.schedule(startup.resume.snapshot)
+      else this.handover.clear()
+    }
     storage.onExternalSave((revision) => {
       if (revision > this.autosave.knownRevision) void this.checkForNewer()
     })
@@ -96,6 +105,10 @@ export class AppStore {
   }
 
   private onSaveState(patch: Partial<SaveState>) {
+    if (patch.phase === 'saved' && this.handedOver) {
+      this.handedOver = false
+      this.handover.clear()
+    }
     if (patch.phase === 'saved' && this.legacyPending) {
       this.legacyPending = false
       this.legacy.discard()
@@ -114,6 +127,18 @@ export class AppStore {
   /** Anything on screen that is not in storage yet. */
   hasUnsavedChanges = () => this.state.unreadable === null && this.autosave.pending
   retrySave = () => this.autosave.retry()
+
+  /** The page may be about to disappear: leave unfinished saves for the next start. */
+  handOverUnsaved = () => {
+    if (!this.hasUnsavedChanges()) return
+    const { workspace, sampleBanner } = this.state
+    this.handedOver = true
+    this.handover.write({
+      snapshot: { workspace, sampleBanner },
+      revision: this.autosave.knownRevision,
+      writer: this.storage.writer,
+    })
+  }
 
   /**
    * Applies one operation. Its undo step replaces the previous one, so Undo
@@ -208,6 +233,7 @@ export class AppStore {
       await this.autosave.replace(snapshot, unreadable?.corrupt === true, () => {
         if (this.legacyPending || unreadable?.corrupt) this.legacy.discard()
         this.legacyPending = false
+        this.handover.clear()
         this.show(snapshot)
       })
       this.notify(done)

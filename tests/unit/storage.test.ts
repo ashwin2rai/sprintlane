@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { demoWorkspace } from '../../src/data/demo'
 import * as ops from '../../src/domain/operations'
 import type { Workspace } from '../../src/domain/types'
+import type { AppStore } from '../../src/state/store'
 import { Autosave } from '../../src/storage/autosave'
 import { DB_NAME, DB_VERSION, indexedDbStorage, KEY, STORE, upgrade } from '../../src/storage/indexeddb'
 import { StorageError, type Snapshot, type StoredRecord } from '../../src/storage/types'
@@ -134,6 +135,54 @@ describe('moving from the localStorage release', () => {
   })
 })
 
+describe('closing the page mid-save', () => {
+  const add = (store: AppStore, title: string) =>
+    store.commit('x', (w, c) => ops.createTicket(w, { title, sprintId: null }, c))
+  const last = (w: Workspace) => w.tickets.at(-1)!.title
+
+  /** A page whose writes stop reaching the disk, then goes away. */
+  const dyingPage = async (browser: Browser) => {
+    const { storage, store } = await browser.visit()
+    storage.saveWorkspace = () => new Promise(() => {})
+    add(store, 'unfinished')
+    store.handOverUnsaved()
+  }
+
+  it('finishes the save on the next visit and leaves nothing behind', async () => {
+    const browser = new Browser()
+    await dyingPage(browser)
+    expect(last(await browser.saved())).not.toBe('unfinished')
+    const { store } = await browser.visit()
+    expect(last(store.get().workspace)).toBe('unfinished')
+    await settled(store)
+    expect(last(await browser.saved())).toBe('unfinished')
+    expect(browser.local.size).toBe(0)
+  })
+  it('asks when another tab has saved since', async () => {
+    const browser = new Browser()
+    const other = (await browser.visit()).store
+    await dyingPage(browser)
+    add(other, 'theirs')
+    await settled(other)
+    const { store } = await browser.visit()
+    await settled(store)
+    expect(store.get().save.phase).toBe('conflict')
+    expect(last(await browser.saved())).toBe('theirs')
+    expect(browser.local.size).toBe(1)
+    await store.useOtherTab()
+    expect(last(store.get().workspace)).toBe('theirs')
+    expect(browser.local.size).toBe(0)
+  })
+  it('writes nothing when everything is already saved', async () => {
+    const browser = new Browser()
+    const { store } = await browser.visit()
+    add(store, 'done')
+    await settled(store)
+    store.handOverUnsaved()
+    expect(browser.local.size).toBe(0)
+  })
+})
+
 describe('database', () => {
   it('opens a database upgraded by a newer release without losing data', async () => {
     const browser = new Browser()
@@ -217,7 +266,7 @@ describe('autosave', () => {
       saveWorkspace: (s: Snapshot, expected: number | 'any') => {
         started.push(s.workspace.workspaceId)
         return new Promise<StoredRecord>((resolve) => {
-          finish = () => resolve({ ...s, revision: Number(expected) + 1, savedAt: '' })
+          finish = () => resolve({ ...s, revision: Number(expected) + 1, savedAt: '', writer: '' })
         })
       },
     }

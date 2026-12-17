@@ -77,7 +77,7 @@ const StorageFacts = () => {
     ['Last saved', save.lastSavedAt ? savedWhen(save.lastSavedAt) : 'Not yet'],
     ...(persistent === null
       ? []
-      : [['Protected from automatic clean-up', persistent ? 'Yes' : 'Not by this browser']]),
+      : [['Clean-up protection', persistent ? 'On' : 'Not granted']]),
   ]
   return (
     <dl className="facts" aria-label="Storage">

@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { systemCtx } from './domain/context'
 import { AppStore } from './state/store'
 import { indexedDbStorage } from './storage/indexeddb'
+import { handoverStore } from './storage/handover'
 import { legacyStorage } from './storage/legacy'
 import { startUp } from './storage/startup'
 import { App } from './ui/App'
@@ -27,17 +28,21 @@ const storage = indexedDbStorage({
   channel: 'BroadcastChannel' in window ? new BroadcastChannel('sprintlane') : undefined,
 })
 const legacy = legacyStorage(() => localStorage)
+const handover = handoverStore(() => localStorage)
 
-void startUp(storage, legacy, systemCtx).then((startup) => {
-  const store = new AppStore(storage, legacy, systemCtx, startup)
+void startUp(storage, legacy, handover, systemCtx).then((startup) => {
+  const store = new AppStore(storage, legacy, handover, systemCtx, startup)
 
-  // A tab that slept may have missed another tab's save.
-  document.addEventListener('visibilitychange', () => {
+  // On window, so that an open ticket has already saved its text on document.
+  window.addEventListener('visibilitychange', () => {
+    // A tab that slept may have missed another tab's save.
     if (document.visibilityState === 'visible') void store.checkForNewer()
+    else store.handOverUnsaved()
   })
+  window.addEventListener('pagehide', store.handOverUnsaved)
   // Saving never depends on this. It only warns when something could not be saved.
   window.addEventListener('beforeunload', (e) => {
-    if (store.hasUnsavedChanges()) e.preventDefault()
+    if (store.get().save.message && store.hasUnsavedChanges()) e.preventDefault()
   })
 
   root.render(

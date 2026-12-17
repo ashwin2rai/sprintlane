@@ -1,11 +1,13 @@
 /** Decides what the app opens with. Sample data is the last resort, never a fallback for errors. */
 import { demoWorkspace } from '../data/demo'
 import type { Ctx } from '../domain/types'
+import type { Handover, HandoverStore } from './handover'
 import type { LegacyStorage } from './legacy'
 import { StorageError, type Snapshot, type StoredRecord, type WorkspaceStorage } from './types'
 
 export type Startup =
-  | { kind: 'ready'; record: StoredRecord; notice?: string }
+  /** `resume` is newer work that the last page could not finish saving. */
+  | { kind: 'ready'; record: StoredRecord; notice?: string; resume?: Handover }
   /** Usable in memory, but the first save did not succeed. */
   | { kind: 'unsaved'; snapshot: Snapshot; error: StorageError; legacy: boolean }
   /** Saved data may exist but cannot be used. Nothing has been changed. */
@@ -14,6 +16,7 @@ export type Startup =
 export const startUp = async (
   storage: WorkspaceStorage,
   legacy: LegacyStorage,
+  handover: HandoverStore,
   ctx: Ctx,
 ): Promise<Startup> => {
   let loaded
@@ -26,16 +29,22 @@ export const startUp = async (
   }
   if (loaded.kind === 'ok') {
     // Finish a migration that was interrupted after its save.
-    const left = legacy.read()
+    const old = legacy.read()
     const { workspaceId, updatedAt } = loaded.record.workspace
     if (
-      left.kind === 'ok' &&
-      left.snapshot.workspace.workspaceId === workspaceId &&
-      left.snapshot.workspace.updatedAt <= updatedAt
+      old.kind === 'ok' &&
+      old.snapshot.workspace.workspaceId === workspaceId &&
+      old.snapshot.workspace.updatedAt <= updatedAt
     ) {
       legacy.discard()
     }
-    return { kind: 'ready', record: loaded.record }
+    const left = handover.read()
+    if (!left) return { kind: 'ready', record: loaded.record }
+    // Continue from the stored revision if only that page has saved since. If
+    // another one did, keeping the old revision makes the save ask the user.
+    const { revision, writer } = loaded.record
+    const resume = left.writer === writer ? { ...left, revision } : left
+    return { kind: 'ready', record: loaded.record, resume }
   }
   if (loaded.kind === 'corrupt') {
     return { kind: 'unreadable', reason: loaded.reason, raw: loaded.raw, corrupt: true }
@@ -48,7 +57,7 @@ export const startUp = async (
   const migrating = old.kind === 'ok'
   const snapshot = migrating
     ? old.snapshot
-    : { workspace: demoWorkspace(ctx), sampleBanner: true }
+    : (handover.read()?.snapshot ?? { workspace: demoWorkspace(ctx), sampleBanner: true })
   try {
     const saved = await storage.saveWorkspace(snapshot, 0)
     if (!migrating) return { kind: 'ready', record: saved }

@@ -46,7 +46,7 @@ No secrets, variables or external services are needed. Deploying a new version k
 **Limits of browser storage**
 
 - It belongs to one browser on one device. Clearing site data, uninstalling the browser or using a private window loses it.
-- Browsers can evict data when space is short. Sprintlane asks for protection after your first change, but the browser decides. Safari may remove data from sites not visited for a while. On iPhone, a home-screen shortcut can have storage separate from Safari, so use one or the other.
+- Browsers can evict data when space is short. Sprintlane asks for protection after your first change, but the browser decides. The menu shows the answer as **Clean-up protection**. Safari may remove data from sites not visited for a while. On iPhone, a home-screen shortcut can have storage separate from Safari, so use one or the other.
 - It is not encrypted. Other GitHub Pages sites of the same owner share the address `<owner>.github.io` and could technically read it. Avoid keeping passwords in tickets.
 - With two tabs open, each picks up the other's changes. If both have unsaved changes, Sprintlane asks which to keep.
 
@@ -62,7 +62,7 @@ One JSON file with `schemaVersion: 1`, `workspaceId`, `updatedAt`, `sprints`, `t
 
 ### Storage design
 
-Database `sprintlane`, version 1, object store `workspaces`, key `primary`. The record holds the workspace, a save counter (`revision`), `savedAt` and whether the sample banner shows. One transaction checks the counter and writes the whole workspace, so a sprint closure is stored completely or not at all, and a tab cannot overwrite a save it has not seen. The theme stays in `localStorage` because it is needed before the first paint. To change the database later, raise `DB_VERSION` and add a step to `upgrade` in `src/storage/indexeddb.ts`.
+Database `sprintlane`, version 1, object store `workspaces`, key `primary`. The record holds the workspace, a save counter (`revision`), `savedAt` and whether the sample banner shows. One transaction checks the counter and writes the whole workspace, so a sprint closure is stored completely or not at all, and a tab cannot overwrite a save it has not seen. If the page closes while a save is unfinished, the pending workspace waits in the `localStorage` entry `sprintlane:unsaved` and is stored and removed at the next start. The theme also stays in `localStorage` because it is needed before the first paint. To change the database later, raise `DB_VERSION` and add a step to `upgrade` in `src/storage/indexeddb.ts`.
 
 ## Check on a real phone
 
