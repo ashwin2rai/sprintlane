@@ -2,15 +2,15 @@
   color-scheme: light;
   --page: #f5f5f7;
   --surface: #ffffff;
-  --lane: #ededf1;
+  --lane: #f0f0f4;
   --text: #171719;
   --muted: #62626b;
   --line: #dcdce2;
   --action: #2563eb;
   --on-action: #ffffff;
-  --tint: #e3ebff;
+  --tint: #ebf1ff;
   --amber: #f5a524;
-  --green: #2f9e44;
+  --green: #1f7a35;
   --danger: #c62828;
   --warn: #fff3d6;
   --shadow: 0 1px 2px rgb(0 0 0 / 6%);
@@ -381,9 +381,10 @@ textarea {
   -webkit-touch-callout: none;
 }
 .card-body {
-  display: block;
+  display: flex;
+  flex-direction: column;
   width: 100%;
-  min-height: 78px;
+  min-height: 64px;
   padding: 9px 11px 32px;
   border-radius: inherit;
 }
@@ -394,6 +395,7 @@ textarea {
   overflow-wrap: anywhere;
   hyphens: auto;
   -webkit-hyphens: auto;
+  hyphenate-limit-chars: 10 4 4;
 }
 .card-count {
   position: absolute;

@@ -80,7 +80,7 @@ const Row = ({ ticket, sendTo, movable, revealed, onReveal, onSend }: RowProps) 
         </button>
       )}
       <button
-        className={`row-main${dx === null ? ' settling' : ''}${ticket.status === 'completed' ? ' done' : ''}`}
+        className={`row-main${dx === null ? ' settling' : ''}${movable && ticket.status === 'completed' ? ' done' : ''}`}
         style={{ transform: `translateX(${offset}px)` }}
         onPointerDown={down}
         onPointerMove={move}
