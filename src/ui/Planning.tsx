@@ -68,7 +68,7 @@ const Row = ({ ticket, sendTo, movable, revealed, onReveal, onSend }: RowProps) 
       )}
       {movable && (
         <button
-          className="row-move"
+          className={`row-move${offset < 0 ? '' : ' covered'}`}
           aria-label={`Move ${ticket.title}`}
           onFocus={() => onReveal(ticket.id)}
           onClick={() => {
