@@ -1,9 +1,7 @@
 import { defineConfig, devices } from '@playwright/test'
 
 /**
- * Runs against production builds served under the /sprintlane/ subpath.
- *   4173: the normal build, without Google settings (what a fresh deploy ships)
- *   4174: the same code with fake Google settings, for the mocked Drive tests
+ * Runs against the production build, served under the /sprintlane/ subpath.
  */
 const phone = { ...devices['Pixel 7'], viewport: { width: 390, height: 780 } }
 
@@ -20,18 +18,13 @@ export default defineConfig({
     {
       name: 'webkit-phone',
       use: { ...devices['iPhone 14'] },
-      testMatch: /webkit/,
+      testMatch: /webkit|storage/,
     },
   ],
   webServer: [
     {
       command: 'npx vite preview --port 4173 --strictPort',
       url: 'http://localhost:4173/sprintlane/',
-      reuseExistingServer: !process.env.CI,
-    },
-    {
-      command: 'npx vite preview --mode e2e --port 4174 --strictPort',
-      url: 'http://localhost:4174/sprintlane/',
       reuseExistingServer: !process.env.CI,
     },
   ],

@@ -4,7 +4,6 @@ import { parseWorkspace } from '../domain/validate'
 import { findTicket, locationName } from '../domain/selectors'
 import { useAppState, useUi, type Confirmation } from './context'
 import { exportWorkspace } from './export'
-import { useSave } from './Header'
 import { Sheet } from './Sheet'
 import { readTheme, saveTheme, type Theme } from './theme'
 
@@ -44,13 +43,76 @@ const ImportButton = ({ label }: { label: string }) => {
   )
 }
 
+const savedWhen = (iso: string): string => {
+  const then = new Date(iso)
+  const time = then.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+  const day =
+    then.toDateString() === new Date().toDateString()
+      ? 'Today'
+      : then.toLocaleDateString(undefined, { dateStyle: 'medium' })
+  return `${day}, ${time}`
+}
+
+const SAVE_STATUS = {
+  saved: 'Saved locally',
+  saving: 'Saving…',
+  failed: 'Not saved',
+  conflict: 'Changed in another tab',
+}
+
+const StorageFacts = () => {
+  const { store } = useUi()
+  const { save } = useAppState()
+  const [persistent, setPersistent] = useState<boolean | null>(null)
+  useEffect(() => {
+    let current = true
+    void store.getStorageStatus().then((s) => current && setPersistent(s.persistent))
+    return () => {
+      current = false
+    }
+  }, [store])
+  const facts = [
+    ['Storage location', 'This device'],
+    ['Storage status', SAVE_STATUS[save.phase]],
+    ['Last saved', save.lastSavedAt ? savedWhen(save.lastSavedAt) : 'Not yet'],
+    ...(persistent === null
+      ? []
+      : [['Protected from automatic clean-up', persistent ? 'Yes' : 'Not by this browser']]),
+  ]
+  return (
+    <dl className="facts" aria-label="Storage">
+      {facts.map(([term, value]) => (
+        <div key={term} className="fact">
+          <dt>{term}</dt>
+          <dd className="fact-value">{value}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
 export const MenuSheet = () => {
-  const { store, sync, open, close } = useUi()
-  const { workspace, undo, drive } = useAppState()
+  const { store, open, close } = useUi()
+  const { workspace, undo } = useAppState()
   const [theme, setTheme] = useState<Theme>(readTheme)
   const confirm = (c: Confirmation) => open({ type: 'confirm', confirm: c })
   return (
     <Sheet title="Menu" onClose={close}>
+      <div className="choices">
+        {undo && (
+          <button
+            onClick={() => {
+              close()
+              store.undo()
+            }}
+          >
+            Undo: {undo.label}
+          </button>
+        )}
+        <button onClick={() => open({ type: 'trash' })}>
+          Trash <span className="choice-note">{workspace.trash.length}</span>
+        </button>
+      </div>
       <h3>Appearance</h3>
       <div className="segmented" role="group" aria-label="Appearance">
         {(['system', 'light', 'dark'] as const).map((t) => (
@@ -66,59 +128,45 @@ export const MenuSheet = () => {
           </button>
         ))}
       </div>
-      <h3>Workspace</h3>
+      <h3>Storage and data</h3>
+      <StorageFacts />
+      <p className="muted small">
+        Your workspace is stored in this browser on this device. Export a backup regularly to
+        protect against browser data loss or device replacement.
+      </p>
       <div className="choices">
-        {undo && (
-          <button
-            onClick={() => {
-              close()
-              store.undo()
-            }}
-          >
-            Undo: {undo.label}
-          </button>
-        )}
-        <button onClick={() => open({ type: 'trash' })}>
-          Trash <span className="choice-note">{workspace.trash.length}</span>
+        <button onClick={() => exportWorkspace(workspace)}>
+          Export workspace <span className="choice-note">JSON backup</span>
         </button>
-        <button onClick={() => exportWorkspace(workspace)}>Export JSON</button>
-        <ImportButton label="Import JSON" />
-        <button onClick={() => open({ type: 'drive' })}>
-          Google Drive
-          <span className="choice-note">
-            {drive ? drive.fileName : sync.gateway.configured ? 'Not connected' : 'Not set up'}
-          </span>
-        </button>
-      </div>
-      <h3>Start over</h3>
-      <div className="choices">
+        <ImportButton label="Import workspace" />
         <button
           onClick={() =>
             confirm({
-              title: 'Start fresh?',
-              body: 'This replaces everything on this device with an empty workspace. Files already in Drive are not touched, and Drive is disconnected.',
-              action: 'Start fresh',
+              title: 'Reset to the demonstration workspace?',
+              body: 'This replaces everything on this device with the sample workspace.',
+              action: 'Reset workspace',
               danger: true,
               offerExport: true,
-              onConfirm: () => store.startFresh(),
+              onConfirm: () => void store.resetDemo(),
             })
           }
         >
-          Start fresh
+          Reset demonstration workspace
         </button>
         <button
+          className="danger"
           onClick={() =>
             confirm({
-              title: 'Reset to the demo?',
-              body: 'This replaces everything on this device with the sample workspace. Files already in Drive are not touched, and Drive is disconnected.',
-              action: 'Reset demo',
+              title: 'Clear workspace?',
+              body: 'This permanently removes every ticket, sprint and archive on this device and leaves an empty workspace.',
+              action: 'Clear workspace',
               danger: true,
               offerExport: true,
-              onConfirm: () => store.resetDemo(),
+              onConfirm: () => void store.clearWorkspace(),
             })
           }
         >
-          Reset demo
+          Clear workspace
         </button>
       </div>
     </Sheet>
@@ -126,12 +174,11 @@ export const MenuSheet = () => {
 }
 
 export const LoadSheet = () => {
-  const { open, close } = useUi()
+  const { close } = useUi()
   return (
     <Sheet title="Load workspace" onClose={close}>
       <div className="choices">
-        <ImportButton label="From a JSON file" />
-        <button onClick={() => open({ type: 'drive' })}>From Google Drive</button>
+        <ImportButton label="Choose a JSON file" />
       </div>
     </Sheet>
   )
@@ -232,170 +279,6 @@ export const TrashSheet = () => {
           Empty trash
         </button>
       )}
-    </Sheet>
-  )
-}
-
-const DEFAULT_FILE = 'sprintlane-workspace.json'
-
-const FileName = ({ value, onChange }: { value: string; onChange(v: string): void }) => (
-  <label className="form">
-    File name
-    <input value={value} onChange={(e) => onChange(e.target.value)} autoComplete="off" />
-  </label>
-)
-const withExtension = (name: string) => {
-  const n = name.trim()
-  return /\.json$/i.test(n) ? n : `${n}.json`
-}
-
-export const DriveSheet = () => {
-  const { store, sync, close, confirmLoad } = useUi()
-  const { workspace, drive, dirty, sync: state } = useAppState()
-  const save = useSave()
-  const [name, setName] = useState(DEFAULT_FILE)
-  const { configured } = sync.gateway
-  const busy = state.phase !== 'idle'
-
-  useEffect(() => {
-    // Ready before the tap. Failures are reported when the user actually connects.
-    if (configured) sync.gateway.preload().catch(() => undefined)
-  }, [configured, sync])
-
-  const create = async () => {
-    if (await sync.createFile(withExtension(name))) {
-      close()
-      store.notify(`Saved to ${withExtension(name)} in Drive`)
-    }
-  }
-  const choose = async () => {
-    const file = await sync.chooseFile()
-    if (file) confirmLoad(file.workspace, file.binding.fileName, file.binding)
-  }
-
-  return (
-    <Sheet title={drive ? 'Google Drive' : 'Save your workspace'} onClose={close}>
-      {!configured ? (
-        <div className="note">
-          <strong>Google Drive isn’t set up for this site.</strong>
-          <p>
-            Your work is kept on this device. Export a JSON file for a copy you control. The site
-            owner can enable Drive by following the README.
-          </p>
-        </div>
-      ) : (
-        <>
-          {drive ? (
-            <p>
-              Connected to <strong>{drive.fileName}</strong>.{' '}
-              {dirty ? 'You have changes that are not in Drive yet.' : 'Everything is in Drive.'}
-            </p>
-          ) : (
-            <p className="muted">
-              Work is on this device only. Connect a private Drive file to save there when you tap
-              Save. Sprintlane can only open files it creates or you choose.
-            </p>
-          )}
-          {state.message && (
-            <p className="field-error" role="alert">
-              {state.message} Your work is still on this device.
-            </p>
-          )}
-          {drive && (
-            <button
-              className="primary wide"
-              disabled={busy}
-              onClick={() => {
-                close()
-                void save()
-              }}
-            >
-              {state.session ? (dirty ? 'Save now' : 'Check for changes') : 'Reconnect'}
-            </button>
-          )}
-          <h3>{drive ? 'Save to a new file' : 'Create a new file'}</h3>
-          <FileName value={name} onChange={setName} />
-          <button
-            className={drive ? 'secondary wide' : 'primary wide'}
-            disabled={busy || !name.trim()}
-            onClick={() => void create()}
-          >
-            {state.phase === 'saving' ? 'Saving…' : 'Create file from current work'}
-          </button>
-          <h3>Open an existing file</h3>
-          <button className="secondary wide" disabled={busy} onClick={() => void choose()}>
-            Choose from Drive
-          </button>
-        </>
-      )}
-      <h3>On this device</h3>
-      <button className="secondary wide" onClick={() => exportWorkspace(workspace)}>
-        Export JSON
-      </button>
-      {drive && (
-        <button
-          className="secondary wide"
-          disabled={busy}
-          onClick={() => {
-            sync.disconnect()
-            close()
-            store.notify('Drive disconnected. Your work stays on this device.')
-          }}
-        >
-          Disconnect Drive
-        </button>
-      )}
-    </Sheet>
-  )
-}
-
-export const ConflictSheet = () => {
-  const { store, sync, close, confirmLoad } = useUi()
-  const { workspace, drive, sync: state } = useAppState()
-  const [name, setName] = useState(() =>
-    (drive?.fileName ?? DEFAULT_FILE).replace(/(\.json)?$/i, '-copy.json'),
-  )
-  const busy = state.phase !== 'idle'
-  return (
-    <Sheet title="The Drive file has changed" onClose={close}>
-      <p>
-        <strong>{drive?.fileName}</strong> was changed elsewhere since this device last loaded or
-        saved it. Nothing has been overwritten.
-      </p>
-      {state.message && state.problem !== 'conflict' && (
-        <p className="field-error" role="alert">
-          {state.message}
-        </p>
-      )}
-      <button className="secondary wide" onClick={() => exportWorkspace(workspace)}>
-        Export local work
-      </button>
-      <button
-        className="secondary wide"
-        disabled={busy}
-        onClick={() =>
-          void sync.fetchConnected().then((file) => {
-            if (file) confirmLoad(file.workspace, file.binding.fileName, file.binding)
-          })
-        }
-      >
-        Reload from Drive
-      </button>
-      <h3>Keep local work in a separate file</h3>
-      <FileName value={name} onChange={setName} />
-      <button
-        className="primary wide"
-        disabled={busy || !name.trim()}
-        onClick={() =>
-          void sync.createFile(withExtension(name)).then((ok) => {
-            if (!ok) return
-            close()
-            store.notify(`Saved to ${withExtension(name)} in Drive`)
-          })
-        }
-      >
-        Save a separate copy
-      </button>
     </Sheet>
   )
 }

@@ -125,6 +125,9 @@ textarea {
 .muted {
   color: var(--muted);
 }
+.small {
+  font-size: 0.875rem;
+}
 .danger {
   color: var(--danger);
 }
@@ -222,19 +225,6 @@ textarea {
   border-radius: 12px;
   flex: none;
 }
-.save {
-  min-height: 44px;
-  padding: 0 8px;
-  color: var(--action);
-  font-weight: 600;
-  white-space: nowrap;
-}
-.save.saved {
-  color: var(--green);
-}
-.save:disabled {
-  opacity: 0.75;
-}
 .header-sub {
   display: flex;
   flex-wrap: wrap;
@@ -243,10 +233,6 @@ textarea {
   padding-right: 8px;
   color: var(--muted);
   font-size: 0.875rem;
-}
-.where.warn {
-  color: var(--danger);
-  font-weight: 600;
 }
 .progress {
   flex: none;
@@ -1259,11 +1245,6 @@ label.form {
   gap: 12px;
   margin-top: 4px;
 }
-.note {
-  padding: 12px 14px;
-  border-radius: 12px;
-  background: var(--tint);
-}
 .trash-list li {
   padding: 12px 0 2px;
   border-top: 1px solid var(--line);
@@ -1383,4 +1364,11 @@ label.form {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+.opening {
+  position: fixed;
+  inset: 40% 0 auto;
+  color: var(--muted);
+  text-align: center;
+  animation: fade 0.3s 0.6s both;
 }

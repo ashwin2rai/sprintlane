@@ -225,14 +225,11 @@ __marimo__/
 # Sprintlane (web app)
 node_modules/
 dist/
-dist-e2e/
 test-results/
 playwright-report/
 *.tsbuildinfo
 .env
 .env.*
-!.env.example
-!.env.e2e
 # Exported personal workspaces must never be committed
 sprintlane-*.json
 

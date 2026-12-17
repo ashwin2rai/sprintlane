@@ -1,14 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { DriveSync } from '../drive/sync'
-import type { AppStore, Toast } from '../state/store'
+import type { AppStore, State, Toast } from '../state/store'
 import { Board } from './Board'
 import { UiContext, useAppState, useUi, type Overlay, type Tab, type Ui } from './context'
 import { downloadText } from './export'
 import { Icon } from './icons'
 import {
   ConfirmSheet,
-  ConflictSheet,
-  DriveSheet,
   LoadSheet,
   MenuSheet,
   TrashSheet,
@@ -39,10 +36,6 @@ const OverlayView = ({ overlay }: { overlay: Overlay }) => {
       return <TrashSheet />
     case 'load':
       return <LoadSheet />
-    case 'drive':
-      return <DriveSheet />
-    case 'conflict':
-      return <ConflictSheet />
     case 'sprint':
       return <SprintSheet id={overlay.id} />
     case 'sprintActions':
@@ -84,14 +77,14 @@ const ToastView = ({ toast }: { toast: Toast }) => {
 }
 
 /** Saved data exists but cannot be read. Never overwrite it without being told to. */
-const Recovery = ({ reason, raw }: { reason: string; raw: string | null }) => {
+const Recovery = ({ reason, raw, corrupt }: NonNullable<State['unreadable']>) => {
   const { store, open } = useUi()
   return (
     <div className="empty recovery">
       <h1>Your saved workspace couldn’t be opened</h1>
       <p>{reason}</p>
       <p>Nothing has been changed or deleted.</p>
-      <button className="primary" onClick={() => store.retryRead()}>
+      <button className="primary" onClick={() => location.reload()}>
         Try again
       </button>
       {raw !== null && (
@@ -112,10 +105,12 @@ const Recovery = ({ reason, raw }: { reason: string; raw: string | null }) => {
             type: 'confirm',
             confirm: {
               title: 'Start fresh?',
-              body: 'This overwrites the unreadable data on this device. Download it first if you may need it.',
+              body: corrupt
+                ? 'This overwrites the unreadable data on this device. Download it first if you may need it.'
+                : 'This opens an empty workspace. Changes may not be saved while storage is unavailable.',
               action: 'Start fresh',
               danger: true,
-              onConfirm: () => store.startFresh(),
+              onConfirm: () => void store.clearWorkspace(),
             },
           })
         }
@@ -176,7 +171,7 @@ const Shell = ({ tab, layers }: { tab: Tab; layers: Layer[] }) => {
 
 let nextKey = 0
 
-export const App = ({ store, sync }: { store: AppStore; sync: DriveSync }) => {
+export const App = ({ store }: { store: AppStore }) => {
   const [tab, setTab] = useState<Tab>('active')
   const [layers, setLayers] = useState<Layer[]>([])
   const ui = useMemo<Ui>(() => {
@@ -186,32 +181,26 @@ export const App = ({ store, sync }: { store: AppStore; sync: DriveSync }) => {
     }
     return {
       store,
-      sync,
       open,
       close: () => setLayers((l) => l.slice(0, -1)),
       closeAll: () => setLayers([]),
       setTab,
-      confirmLoad: (workspace, source, drive) => {
+      confirmLoad: (workspace, source) => {
         const n = workspace.tickets.length
         open({
           type: 'confirm',
           confirm: {
             title: 'Replace current workspace?',
-            body: `“${source}” is valid and contains ${n} ${n === 1 ? 'ticket' : 'tickets'}. Loading it replaces everything on this device${
-              drive ? ' and makes it your Drive save file' : ' and disconnects any Drive file'
-            }.`,
+            body: `“${source}” is valid and contains ${n} ${n === 1 ? 'ticket' : 'tickets'}. Loading it replaces everything on this device.`,
             action: 'Load workspace',
             danger: true,
             offerExport: true,
-            onConfirm: () => {
-              store.replace(workspace, { drive })
-              store.notify(`Loaded ${source}`)
-            },
+            onConfirm: () => void store.importWorkspace(workspace, source),
           },
         })
       },
     }
-  }, [store, sync])
+  }, [store])
   return (
     <UiContext value={ui}>
       <Shell tab={tab} layers={layers} />

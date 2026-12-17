@@ -21,6 +21,8 @@ export const TicketSheet = ({ id }: { id: string }) => {
   return <Details ticket={ticket} />
 }
 
+let visits = 0
+
 const Details = ({ ticket }: { ticket: Ticket }) => {
   const { store, open, close } = useUi()
   const { workspace: ws } = useAppState()
@@ -38,25 +40,43 @@ const Details = ({ ticket }: { ticket: Ticket }) => {
   const description = textDraft ?? ticket.description
   const blankTitle = title.trim() === ''
 
-  const flush = (quiet = false) => {
+  // Edits from this visit share one undo step, however often they were saved.
+  const [group] = useState(() => `edit-${ticket.id}-${++visits}`)
+
+  const save = () => {
     const patch = {
       ...(titleDraft !== null && !blankTitle && { title: titleDraft }),
       ...(textDraft !== null && { description: textDraft }),
     }
+    if (Object.keys(patch).length > 0) {
+      store.commit('Ticket edited', (w, ctx) => editTicket(w, ticket.id, patch, ctx), {
+        quiet: true,
+        group,
+      })
+    }
+  }
+  const flush = () => {
+    save()
     setTitleDraft(null)
     setTextDraft(null)
-    if (Object.keys(patch).length > 0) {
-      store.commit('Ticket edited', (w, ctx) => editTicket(w, ticket.id, patch, ctx), { quiet })
-    }
   }
   const dismiss = () => {
     flush()
     close()
+    store.announce(group)
   }
 
-  // Leaving the page counts as dismissal: phones may never bring it back.
+  // Save during pauses in typing, so that a crash costs a second of work at most.
+  const onPause = useEffectEvent(save)
+  useEffect(() => {
+    if (titleDraft === null && textDraft === null) return
+    const timer = setTimeout(() => onPause(), 800)
+    return () => clearTimeout(timer)
+  }, [titleDraft, textDraft])
+
+  // And at once when the app goes to the background, where phones may end it.
   const onHide = useEffectEvent(() => {
-    if (document.visibilityState === 'hidden') flush(true)
+    if (document.visibilityState === 'hidden') save()
   })
   useEffect(() => {
     const handler = () => onHide()
@@ -76,7 +96,7 @@ const Details = ({ ticket }: { ticket: Ticket }) => {
   }, [editing])
 
   const setStatus = (status: Status) => {
-    flush(true)
+    flush()
     store.commit(`Moved to ${STATUS_LABEL[status]}`, (w, ctx) =>
       placeTicket(w, ticket.id, status, undefined, ctx),
     )
@@ -94,7 +114,7 @@ const Details = ({ ticket }: { ticket: Ticket }) => {
       : []
   const position = peers.findIndex((t) => t.id === ticket.id)
   const reorder = (index: number) => {
-    flush(true)
+    flush()
     store.commit('Priority changed', (w, ctx) =>
       placeTicket(w, ticket.id, ticket.status, index, ctx),
     )
@@ -121,7 +141,7 @@ const Details = ({ ticket }: { ticket: Ticket }) => {
               <button
                 className="danger"
                 onClick={() => {
-                  flush(true)
+                  flush()
                   close()
                   store.commit('Ticket deleted', (w, ctx) => deleteTicket(w, ticket.id, ctx))
                 }}
@@ -187,7 +207,7 @@ const Details = ({ ticket }: { ticket: Ticket }) => {
             <button
               className="fact link"
               onClick={() => {
-                flush(true)
+                flush()
                 store.commit('Reopened in Backlog', (w, ctx) => reopenTicket(w, ticket.id, ctx))
               }}
             >
@@ -199,7 +219,7 @@ const Details = ({ ticket }: { ticket: Ticket }) => {
           <button
             className="fact"
             onClick={() => {
-              flush(true)
+              flush()
               open({ type: 'move', id: ticket.id })
             }}
           >
@@ -249,7 +269,7 @@ const Details = ({ ticket }: { ticket: Ticket }) => {
             className="text-button"
             onClick={() => {
               setEditing(false)
-              flush(true)
+              flush()
             }}
           >
             Done

@@ -14,8 +14,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
-    "build:e2e": "vite build --mode e2e",
-    "test:e2e": "npm run build && npm run build:e2e && playwright test",
+    "test:e2e": "npm run build && playwright test",
     "check": "npm run lint && npm run typecheck && npm test && npm run test:e2e"
   },
   "dependencies": {
@@ -35,6 +34,7 @@
     "@vitejs/plugin-react": "^6.3.1",
     "eslint": "^10.17.0",
     "eslint-plugin-react-hooks": "^7.1.1",
+    "fake-indexeddb": "^6.2.9",
     "globals": "^17.15.0",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.76.0",

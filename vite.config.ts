@@ -8,8 +8,8 @@ const base = `/${(process.env.BASE_PATH ?? 'sprintlane').replace(/^\/+|\/+$/g, '
   '/',
 )
 
-export default defineConfig(({ mode }) => ({
+export default defineConfig({
   base,
   plugins: [react()],
-  build: { outDir: mode === 'e2e' ? 'dist-e2e' : 'dist', target: 'es2022' },
-}))
+  build: { target: 'es2022' },
+})

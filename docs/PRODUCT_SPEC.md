@@ -1,12 +1,12 @@
 # Sprintlane · Product specification
 
-**Version 1.0 • Personal sprint organizer • Suggested repository `sprintlane`**
+**Version 1.1 • Personal sprint organizer • Suggested repository `sprintlane`**
 
 Sprintlane answers three questions on a phone. What am I working on? What comes next? What have I finished? A single person manages a single workspace. They can capture a task during a meeting, advance it with one tap, and choose what carries into the next sprint.
 
 ## 1. The essential experience
 
-Open directly into **Active Sprint**. The only other bottom tab is **Planning**. Keep global search and the Drive save action within reach on both tabs. A compact overflow menu holds appearance, workspace files, Drive connection, trash and demo controls. Keep the bottom navigation clear of the phone's home indicator and the on-screen keyboard.
+Open directly into **Active Sprint**. The only other bottom tab is **Planning**. Keep global search within reach on both tabs. Saving is automatic and has no button. A compact overflow menu holds appearance, storage status, JSON export and import, trash and reset controls. Keep the bottom navigation clear of the phone's home indicator and the on-screen keyboard.
 
 | Intent | Shortest path |
 | --- | --- |
@@ -16,13 +16,14 @@ Open directly into **Active Sprint**. The only other bottom tab is **Planning**.
 | Finish a task | Tap the checkmark on an In Progress card |
 | Change priority | Hold and drag vertically |
 | Plan later work | In Planning, swipe a row and select a destination |
-| Preserve work in Drive | Tap Save |
+| Keep work safe | Nothing to do. Every change saves itself |
+| Back up the workspace | Menu, then Export workspace |
 
-**Scope boundary.** Ship a mobile website on GitHub Pages. A home-screen shortcut is sufficient. Keep local JSON and Google Drive available without an application server. Exclude CSV, tags, multiple workspaces, accounts for the app itself, collaboration, deadlines, story points, priority fields, recurring tasks, custom workflows, automatic sprint transitions, background sync, advanced offline support and native packaging.
+**Scope boundary.** Ship a mobile website on GitHub Pages. A home-screen shortcut is sufficient. Store work in the browser and keep JSON export and import available without an application server. Exclude cloud storage, CSV, tags, multiple workspaces, accounts for the app itself, collaboration, deadlines, story points, priority fields, recurring tasks, custom workflows, automatic sprint transitions, background sync, advanced offline support and native packaging.
 
 ## 2. First launch
 
-Immediately show an editable example board in the chosen system theme. No sign-in, setup wizard or blocking welcome screen. A small banner says “You're exploring a sample workspace” with **Start fresh**, **Load workspace** and **Dismiss**. Load offers local JSON or Drive. Dismiss keeps the work and hides the banner across visits.
+Immediately show an editable example board in the chosen system theme. No sign-in, setup wizard or blocking welcome screen. A small banner says “You're exploring a sample workspace” with **Start fresh**, **Load workspace** and **Dismiss**. Load accepts a JSON file. Dismiss keeps the work and hides the banner across visits.
 
 | Location | Initial tickets |
 | --- | --- |
@@ -34,7 +35,7 @@ Immediately show an editable example board in the chosen system theme. No sign-i
 
 Show **2 of 8 completed**. Include meaningful Markdown in several tickets. Give “Review project requirements” a four-item checklist with two items checked.
 
-Seed once per new browser workspace. Start fresh creates a deliberately empty workspace after confirmation. Offer Reset demo behind confirmation in settings. Preserve a way to export before replacing data. Neither action writes to Drive or retains an old file as its save target. Never seed on an empty ticket count, a read error or a failed Drive request. With no active sprint, show **Go to Planning**.
+Seed once per new browser workspace. Start fresh creates a deliberately empty workspace after confirmation. Offer Reset demonstration workspace and Clear workspace behind confirmation in the menu. Preserve a way to export before replacing data. Never seed on an empty ticket count, a read error or a storage failure. With no active sprint, show **Go to Planning**.
 
 ## 3. Capture first, edit later
 
@@ -110,13 +111,13 @@ Follow the phone's appearance by default. Offer System, Light and Dark. Use nati
 | Main text | #171719 | #F5F5F7 |
 | Action | #2563EB | #91A7FF |
 
-Use generous touch areas around small icons, accessible names, visible focus and reduced-motion support. Keep the Save state legible in both themes. Avoid full-page horizontal overflow.
+Use generous touch areas around small icons, accessible names, visible focus and reduced-motion support. Keep storage warnings legible in both themes. Avoid full-page horizontal overflow.
 
 **Visual references in the handoff bundle.** Use [Active Sprint](reference/active.png) for parallel lanes and [Planning](reference/planning.png) for the rightmost phone only. The stacked boards in the Planning image are obsolete. Written behavior takes precedence. Retain both bottom tabs, use the status-specific icons above, remove Planning checkboxes and handles, and use two scroll stops. The example names and counts in the artwork are illustrative.
 
 ## 8. One portable workspace
 
-One versioned JSON file holds the workspace. Local export always includes the latest local state, even with unsaved Drive changes. Import validates before replacement, offers export of current work, and requires confirmation. Invalid files leave current data intact. Reject unknown schema versions, duplicate IDs, blank titles, dangling sprint references and multiple active sprints with a useful explanation.
+One versioned JSON file holds the workspace. Export is always an explicit user action and includes the latest state on screen, even when saving to the browser has failed. Import validates before replacement, offers export of current work, and requires confirmation. Invalid files leave current data intact. Reject unknown schema versions, duplicate IDs, blank titles, dangling sprint references and multiple active sprints with a useful explanation.
 
 ### Recommended file contract
 
@@ -128,17 +129,19 @@ One versioned JSON file holds the workspace. Local export always includes the la
 | Ticket | id, title, description in Markdown, sprintId (null for backlog), status, order within open lane, list addition order, createdAt, updatedAt, completedAt |
 | Trash entry | Original ticket and deletion time |
 
-Use stable unique IDs, calendar dates for optional schedules and UTC timestamps for events. Clear current completion time on reopening. Derive checklists from Markdown. Keep credentials, Drive binding, local save state, appearance and onboarding preferences outside the file. Preserve every user-visible record and ordering through export and reimport.
+Use stable unique IDs, calendar dates for optional schedules and UTC timestamps for events. Clear current completion time on reopening. Derive checklists from Markdown. Keep save state, appearance and onboarding preferences outside the file. Preserve every user-visible record and ordering through export and reimport.
 
-### Local recovery and Google Drive
+### Automatic storage in this browser
 
-Persist every committed change locally. Clearly distinguish **On this device** from **Saved to Drive**. If local storage fails, warn immediately and offer JSON export. Browser storage is a recovery copy and may be cleared.
+IndexedDB in this browser is the source of truth. The whole workspace is one record.
 
-1. **Connect.** Authorize Google Drive on demand. Offer creating a new private JSON file from current work or selecting an existing file to load. Confirm the action and filename. Selecting an existing file loads it after validation and confirmation. It never uploads the demo over that file.
-2. **Return.** Restore local work immediately. When a connected file is accessible, refresh from it only if there are no pending local changes and it is newer. Retain local work when authorization or connectivity is unavailable.
-3. **Save.** A deliberate tap writes a snapshot to the connected file. Show Save, Saving, Saved, Retry or Reconnect as appropriate. An edit made during upload remains pending. In unconnected mode Save offers connection or local export.
-4. **Detect conflicts.** Check the connected file's version against the last loaded or saved version before writing. If changed, pause and offer to export local work, reload Drive after confirmation or save a separate copy. Do not silently replace either version. No merging or background writes. This simple check assumes one editor and does not guarantee concurrent editing.
-5. **Recover.** On failure keep local changes pending and exportable. Reconnect or retry explicitly. Never silently recreate a missing file. Local import, reset or starting fresh disconnects the previous save target. Confirm before replacing unsaved content.
+1. **Save.** Show every committed change immediately and store it without a Save button. Write one state at a time so that an older state never replaces a newer one. Save a drag once, on drop. Save text during pauses in typing, on dismissal and when the app goes to the background.
+2. **Open.** Load the saved workspace before showing anything. Move a workspace left by the earlier `localStorage` release, and remove the old copy only after reading the new one back. Show the sample only on a genuine first visit. Report unreadable or unavailable storage and leave its data untouched.
+3. **Warn.** Stay quiet while saving works. If it fails, keep the work open and show a warning with Retry and Export.
+4. **Other tabs.** Pick up a save made in another tab. If both tabs changed, pause and let the user choose a version or export. No merging.
+5. **Replace.** Import, reset and clear require confirmation, offer an export first, and take effect only once the new workspace is stored.
+
+Show storage location, status and last saved time in the menu. Ask the browser to protect the data from automatic clean-up after the first change, and keep working if it declines. Browser storage can still be cleared, so recommend regular exports.
 
 ## 9. Release checks
 
@@ -149,5 +152,6 @@ Verify in a portrait phone viewport in both themes. Run touch and keyboard check
 - **Board.** Swipe across a ticket without moving it. Reorder vertically, drag across lanes and cancel a drag. Advance twice with one tap each, then Undo. Check position, counts and progress after reload.
 - **Planning.** Try to start a second sprint. Cancel closure, then close the original example with Sprint 02 selected. Expect 2 archived, 6 transferred, 9 in Sprint 02 and zero active. Start Sprint 02 manually. Repeat with Backlog and with no unfinished tickets.
 - **History.** Edit an archived checklist from search. Reopen its ticket into Backlog. Verify the original 2 of 8 summary remains. Delete, restore and check identity.
-- **Files.** Round-trip JSON with archive, trash, ordering and checklists. Reject malformed input without replacement. Simulate a failed save, expired access, changed remote file and edits during upload. Verify export remains available.
-- **Hosting.** Load from the repository subpath on GitHub Pages, refresh and reopen via phone shortcut. Confirm the application remains usable without Google configuration and no private workspace ships in the site.
+- **Files.** Round-trip JSON with archive, trash, ordering and checklists. Reject malformed input without replacement. Simulate a failed save, a full device, rapid changes and edits from two tabs. Verify export remains available.
+- **Storage.** Refresh after each kind of change. Migrate a workspace from the earlier release. Confirm that an unreadable record is neither replaced nor reseeded.
+- **Hosting.** Load from the repository subpath on GitHub Pages, refresh and reopen via phone shortcut. Confirm that the site contacts no other service and no private workspace ships in it.

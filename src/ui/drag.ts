@@ -132,6 +132,13 @@ export const attachBoardDrag = (board: HTMLElement, callbacks: Callbacks): (() =
 
   const tick = () => {
     if (!lifted) return
+    track()
+    frame = requestAnimationFrame(tick)
+  }
+
+  /** Follows the pointer: moves the card, scrolls near edges, finds the drop point. */
+  const track = () => {
+    if (!lifted) return
     const { ghost, view, grabX, grabY, fromIndex } = lifted
     ghost.style.transform = `translate3d(${x - grabX}px, ${y - grabY}px, 0) scale(1.03)`
 
@@ -180,13 +187,14 @@ export const attachBoardDrag = (board: HTMLElement, callbacks: Callbacks): (() =
       lifted.view = next
       callbacks.onChange(next)
     }
-    frame = requestAnimationFrame(tick)
   }
 
   const finish = (commit: boolean) => {
     clearPending()
     if (!lifted) return
     cancelAnimationFrame(frame)
+    // The pointer may have moved since the last frame; drop where it is now.
+    if (commit) track()
     const { ghost, view, fromIndex } = lifted
     lifted = null
     ghost.remove()

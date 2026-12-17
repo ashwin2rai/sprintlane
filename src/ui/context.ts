@@ -1,6 +1,4 @@
 import { createContext, use, useSyncExternalStore } from 'react'
-import type { LoadedFile } from '../drive/sync'
-import type { DriveSync } from '../drive/sync'
 import type { Workspace } from '../domain/types'
 import type { AppStore, State } from '../state/store'
 
@@ -21,8 +19,6 @@ export type Overlay =
   | { type: 'menu' }
   | { type: 'trash' }
   | { type: 'load' }
-  | { type: 'drive' }
-  | { type: 'conflict' }
   | { type: 'sprint'; id: string | null }
   | { type: 'sprintActions'; id: string }
   | { type: 'closeSprint'; id: string }
@@ -32,13 +28,12 @@ export type Tab = 'active' | 'planning'
 
 export interface Ui {
   store: AppStore
-  sync: DriveSync
   open(overlay: Overlay): void
   /** Closes the top overlay. */
   close(): void
   closeAll(): void
   setTab(tab: Tab): void
-  confirmLoad(workspace: Workspace, source: string, binding?: LoadedFile['binding']): void
+  confirmLoad(workspace: Workspace, source: string): void
 }
 
 export const UiContext = createContext<Ui | null>(null)

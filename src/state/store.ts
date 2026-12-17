@@ -1,19 +1,11 @@
-/** Application state: the workspace, its local recovery copy, one undo step and toasts. */
+/** Application state: the workspace, its save state, one undo step and toasts. */
 import { demoWorkspace } from '../data/demo'
-import { systemCtx } from '../domain/context'
 import { emptyWorkspace } from '../domain/operations'
 import { DomainError, type Ctx, type Workspace } from '../domain/types'
-import type { DriveBinding, LocalRecord, LocalStore } from '../storage/local'
-
-export type SyncProblem = 'auth' | 'error' | 'conflict' | 'missing'
-
-export interface SyncState {
-  phase: 'idle' | 'saving' | 'loading'
-  problem: SyncProblem | null
-  message: string | null
-  /** A Drive session is live in this page. */
-  session: boolean
-}
+import { Autosave, type SaveState } from '../storage/autosave'
+import type { LegacyStorage } from '../storage/legacy'
+import type { Startup } from '../storage/startup'
+import { StorageError, type Snapshot, type StoredRecord, type WorkspaceStorage } from '../storage/types'
 
 export interface Toast {
   id: number
@@ -21,59 +13,74 @@ export interface Toast {
   undo: boolean
 }
 
-export interface State extends LocalRecord {
-  /** Set when saved data could not be read. Nothing is written until the user decides. */
-  unreadable: { reason: string; raw: string | null } | null
-  storageFailed: boolean
-  undo: { label: string; before: Workspace } | null
-  toast: Toast | null
-  sync: SyncState
-  /** Bumps whenever the whole workspace is swapped, so stale async work can tell. */
-  generation: number
+interface UndoStep {
+  label: string
+  before: Workspace
+  /** Edits from one open ticket share a group and undo together. */
+  group: string | null
 }
 
-const IDLE: SyncState = { phase: 'idle', problem: null, message: null, session: false }
+export interface State extends Snapshot {
+  /** Saved data that could not be used. Nothing is written until the user decides. */
+  unreadable: { reason: string; raw: string | null; corrupt: boolean } | null
+  save: SaveState
+  undo: UndoStep | null
+  toast: Toast | null
+  /** Bumps whenever the whole workspace is swapped. */
+  generation: number
+}
 
 export class AppStore {
   private state: State
   private listeners = new Set<() => void>()
   private toastId = 0
+  private autosave: Autosave
+  private legacyPending = false
+  private askedForPersistence = false
 
   constructor(
-    private readonly local: LocalStore,
-    readonly ctx: Ctx = systemCtx,
+    private readonly storage: WorkspaceStorage,
+    private readonly legacy: LegacyStorage,
+    readonly ctx: Ctx,
+    startup: Startup,
   ) {
-    this.state = this.load()
-  }
-
-  private load(): State {
-    const base = {
-      unreadable: null,
-      storageFailed: false,
-      undo: null,
-      toast: null,
-      sync: IDLE,
-      generation: 0,
-    }
-    const result = this.local.read()
-    if (result.kind === 'ok') return { ...base, ...result.record }
-    const fresh = { drive: null, dirty: false }
-    if (result.kind === 'unreadable') {
-      // Never seed over, or write over, data we failed to read.
-      return {
+    const base = { unreadable: null, undo: null, toast: null, generation: 0 }
+    const saved: SaveState = { phase: 'saved', message: null, lastSavedAt: null }
+    if (startup.kind === 'ready') {
+      const { workspace, sampleBanner, savedAt } = startup.record
+      this.state = {
         ...base,
-        ...fresh,
-        workspace: emptyWorkspace(this.ctx),
+        workspace,
+        sampleBanner,
+        save: { ...saved, lastSavedAt: savedAt || null },
+        toast: startup.notice ? { id: 0, message: startup.notice, undo: false } : null,
+      }
+    } else if (startup.kind === 'unsaved') {
+      this.state = {
+        ...base,
+        ...startup.snapshot,
+        save: { ...saved, phase: 'failed', message: startup.error.message },
+      }
+      this.legacyPending = startup.legacy
+    } else {
+      const { reason, raw, corrupt } = startup
+      this.state = {
+        ...base,
+        workspace: emptyWorkspace(ctx),
         sampleBanner: false,
-        unreadable: { reason: result.reason, raw: result.raw },
+        unreadable: { reason, raw, corrupt },
+        save: saved,
       }
     }
-    const record: LocalRecord = {
-      ...fresh,
-      workspace: demoWorkspace(this.ctx),
-      sampleBanner: true,
-    }
-    return { ...base, ...record, storageFailed: !this.local.write(record) }
+    this.autosave = new Autosave(
+      storage,
+      startup.kind === 'ready' ? startup.record.revision : 0,
+      (patch) => this.onSaveState(patch),
+    )
+    if (startup.kind === 'unsaved') this.autosave.schedule(startup.snapshot)
+    storage.onExternalSave((revision) => {
+      if (revision > this.autosave.knownRevision) void this.checkForNewer()
+    })
   }
 
   get = (): State => this.state
@@ -88,18 +95,25 @@ export class AppStore {
     this.listeners.forEach((fn) => fn())
   }
 
-  private setPersisted(patch: Partial<State>) {
-    const next = { ...this.state, ...patch }
-    const { workspace, drive, dirty, sampleBanner } = next
-    const ok =
-      next.unreadable !== null || this.local.write({ workspace, drive, dirty, sampleBanner })
-    this.set({ ...patch, storageFailed: !ok })
+  private onSaveState(patch: Partial<SaveState>) {
+    if (patch.phase === 'saved' && this.legacyPending) {
+      this.legacyPending = false
+      this.legacy.discard()
+    }
+    this.set({ save: { ...this.state.save, ...patch } })
   }
 
-  retryRead() {
-    this.state = this.load()
-    this.set({})
+  /** Shows a change at once and queues it for storage. */
+  private setPersisted(patch: Partial<State>) {
+    this.set(patch)
+    if (this.state.unreadable) return
+    const { workspace, sampleBanner } = this.state
+    this.autosave.schedule({ workspace, sampleBanner })
   }
+
+  /** Anything on screen that is not in storage yet. */
+  hasUnsavedChanges = () => this.state.unreadable === null && this.autosave.pending
+  retrySave = () => this.autosave.retry()
 
   /**
    * Applies one operation. Its undo step replaces the previous one, so Undo
@@ -108,9 +122,9 @@ export class AppStore {
   commit(
     label: string,
     operation: (ws: Workspace, ctx: Ctx) => Workspace,
-    options: { quiet?: boolean; irreversible?: boolean } = {},
+    options: { quiet?: boolean; irreversible?: boolean; group?: string } = {},
   ): boolean {
-    const before = this.state.workspace
+    const { workspace: before, undo } = this.state
     let workspace: Workspace
     try {
       workspace = operation(before, this.ctx)
@@ -120,23 +134,36 @@ export class AppStore {
       return false
     }
     if (workspace === before) return true
+    const group = options.group ?? null
+    const continues = group !== null && undo?.group === group
     this.setPersisted({
       workspace,
-      dirty: this.state.drive !== null,
-      undo: options.irreversible ? null : { label, before },
+      undo: options.irreversible ? null : { label, group, before: continues ? undo.before : before },
       toast: options.quiet
         ? null
         : { id: ++this.toastId, message: label, undo: !options.irreversible },
     })
+    if (!this.askedForPersistence) {
+      // The first real change is when keeping the data starts to matter.
+      this.askedForPersistence = true
+      void this.storage.requestPersistence()
+    }
     return true
   }
 
+  /** Offers Undo for a finished group of quiet edits, if it is still the latest change. */
+  announce(group: string) {
+    const { undo } = this.state
+    if (undo?.group === group) {
+      this.set({ toast: { id: ++this.toastId, message: undo.label, undo: true } })
+    }
+  }
+
   undo() {
-    const { undo, drive } = this.state
+    const { undo } = this.state
     if (!undo) return
     this.setPersisted({
       workspace: { ...undo.before, updatedAt: this.ctx.now() },
-      dirty: drive !== null,
       undo: null,
       toast: { id: ++this.toastId, message: `Undone: ${undo.label}`, undo: false },
     })
@@ -150,57 +177,90 @@ export class AppStore {
     if (this.state.toast?.id === id) this.set({ toast: null })
   }
 
-  /** Swaps the whole workspace. Without a binding the old Drive save target is dropped. */
-  replace(workspace: Workspace, options: { drive?: DriveBinding; sample?: boolean } = {}) {
-    this.setPersisted({
-      workspace,
-      drive: options.drive ?? null,
-      dirty: false,
-      sampleBanner: options.sample ?? false,
-      unreadable: null,
-      undo: null,
-      toast: null,
-      sync: { ...IDLE, session: this.state.sync.session },
-      generation: this.state.generation + 1,
-    })
-  }
-
-  startFresh() {
-    this.replace(emptyWorkspace(this.ctx))
-  }
-
-  resetDemo() {
-    this.replace(demoWorkspace(this.ctx), { sample: true })
-  }
-
   dismissBanner() {
     this.setPersisted({ sampleBanner: false })
   }
 
-  setSync(patch: Partial<SyncState>) {
-    this.set({ sync: { ...this.state.sync, ...patch } })
-  }
+  getStorageStatus = () => this.storage.getStorageStatus()
 
-  /** Records a successful upload of `snapshot`. Later edits remain pending. */
-  markSaved(drive: DriveBinding, snapshot: Workspace) {
-    this.setPersisted({ drive, dirty: this.state.workspace !== snapshot })
-  }
+  // ---- whole-workspace replacement ------------------------------------------
 
-  disconnect() {
-    this.setPersisted({ drive: null, dirty: false, sync: IDLE })
-  }
-
-  /** Another tab of this browser changed the shared recovery copy. */
-  adopt(record: LocalRecord) {
-    const sameTarget = record.drive?.fileId === this.state.drive?.fileId
+  private show(snapshot: Snapshot, sameWorkspace = false) {
     this.set({
-      ...record,
+      workspace: snapshot.workspace,
+      sampleBanner: snapshot.sampleBanner,
       unreadable: null,
       undo: null,
-      generation:
-        sameTarget && record.workspace.workspaceId === this.state.workspace.workspaceId
-          ? this.state.generation
-          : this.state.generation + 1,
+      toast: null,
+      generation: this.state.generation + (sameWorkspace ? 0 : 1),
     })
   }
+
+  /**
+   * Stores the new workspace first and shows it only once that succeeded, so a
+   * failure leaves the current one in place. With nothing readable to protect,
+   * the new workspace opens anyway, with the usual unsaved warning.
+   */
+  private async replace(workspace: Workspace, done: string, sampleBanner = false) {
+    const snapshot: Snapshot = { workspace, sampleBanner }
+    const { unreadable } = this.state
+    try {
+      await this.autosave.replace(snapshot, unreadable?.corrupt === true, () => {
+        if (this.legacyPending || unreadable?.corrupt) this.legacy.discard()
+        this.legacyPending = false
+        this.show(snapshot)
+      })
+      this.notify(done)
+      return true
+    } catch (e) {
+      const reason = e instanceof Error ? e.message : String(e)
+      if (unreadable) {
+        this.show(snapshot)
+        this.autosave.schedule(snapshot)
+      } else if (e instanceof StorageError && e.kind === 'conflict') {
+        await this.checkForNewer()
+        this.notify(`${reason} Review the latest version, then try again.`)
+      } else {
+        this.notify(`${reason} Your current workspace is unchanged.`)
+      }
+      return false
+    }
+  }
+
+  importWorkspace = (workspace: Workspace, source: string) =>
+    this.replace(workspace, `Loaded ${source}`)
+  clearWorkspace = () => this.replace(emptyWorkspace(this.ctx), 'Started an empty workspace')
+  resetDemo = () => this.replace(demoWorkspace(this.ctx), 'Sample workspace restored', true)
+
+  // ---- other tabs -------------------------------------------------------------
+
+  private async stored(): Promise<StoredRecord | null> {
+    const result = await this.storage.loadWorkspace().catch(() => null)
+    return result?.kind === 'ok' ? result.record : null
+  }
+
+  private take(record: StoredRecord) {
+    const same = record.workspace.workspaceId === this.state.workspace.workspaceId
+    this.autosave.synced(record)
+    this.show(record, same)
+  }
+
+  /**
+   * Picks up another tab's save. With unsaved work here nothing is taken: the
+   * pending write then fails its revision check and the user is asked.
+   */
+  async checkForNewer() {
+    if (this.state.unreadable || this.autosave.pending) return
+    const record = await this.stored()
+    if (!record || this.autosave.pending || record.revision <= this.autosave.knownRevision) return
+    this.take(record)
+  }
+
+  async useOtherTab() {
+    const record = await this.stored()
+    if (record) this.take(record)
+    else this.notify('The other version could not be read. Nothing has changed.')
+  }
+
+  keepThisTab = () => this.autosave.overwrite()
 }

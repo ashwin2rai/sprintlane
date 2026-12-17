@@ -19,4 +19,4 @@ const localDate = () => {
 }
 
 export const exportWorkspace = (ws: Workspace) =>
-  downloadText(serializeWorkspace(ws), `sprintlane-${localDate()}.json`)
+  downloadText(serializeWorkspace(ws), `sprintlane-backup-${localDate()}.json`)

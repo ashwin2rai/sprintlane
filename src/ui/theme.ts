@@ -1,4 +1,5 @@
-import { THEME_KEY } from '../storage/local'
+/** Kept in localStorage, not IndexedDB: it must be known before the first paint. */
+const THEME_KEY = 'sprintlane:theme'
 
 export type Theme = 'system' | 'light' | 'dark'
 

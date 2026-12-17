@@ -1,5 +1,10 @@
-import type { Ctx } from '../../src/domain/types'
-import type { LocalRecord, LocalStore, ReadResult } from '../../src/storage/local'
+import { IDBFactory } from 'fake-indexeddb'
+import type { Ctx, Workspace } from '../../src/domain/types'
+import { AppStore } from '../../src/state/store'
+import { indexedDbStorage } from '../../src/storage/indexeddb'
+import { LEGACY_KEY, legacyStorage } from '../../src/storage/legacy'
+import { startUp } from '../../src/storage/startup'
+import type { WorkspaceStorage } from '../../src/storage/types'
 
 /** Deterministic clock (one second per read) and IDs. */
 export const testCtx = (): Ctx => {
@@ -11,17 +16,37 @@ export const testCtx = (): Ctx => {
   }
 }
 
-export class MemoryStore implements LocalStore {
-  writes = 0
-  broken = false
-  constructor(public result: ReadResult = { kind: 'empty' }) {}
-  read() {
-    return this.result
+/** One browser profile: its IndexedDB and localStorage outlive any number of visits. */
+export class Browser {
+  factory = new IDBFactory()
+  local = new Map<string, string>()
+  private ctx = testCtx()
+
+  storage = (channel?: BroadcastChannel) =>
+    indexedDbStorage({ factory: () => this.factory, channel, now: this.ctx.now })
+  legacy = legacyStorage(
+    () =>
+      ({
+        getItem: (k: string) => this.local.get(k) ?? null,
+        removeItem: (k: string) => void this.local.delete(k),
+      }) as unknown as Storage,
+  )
+  setLegacy(workspace: unknown, extra: object = {}) {
+    this.local.set(LEGACY_KEY, JSON.stringify({ workspace, ...extra }))
   }
-  write(record: LocalRecord) {
-    if (this.broken) return false
-    this.writes++
-    this.result = { kind: 'ok', record: structuredClone(record) }
-    return true
+
+  async visit(storage: WorkspaceStorage = this.storage()) {
+    const startup = await startUp(storage, this.legacy, this.ctx)
+    return { startup, storage, store: new AppStore(storage, this.legacy, this.ctx, startup) }
   }
+
+  async saved(): Promise<Workspace> {
+    const result = await this.storage().loadWorkspace()
+    if (result.kind !== 'ok') throw new Error(`nothing readable is stored: ${result.kind}`)
+    return result.record.workspace
+  }
+}
+
+export const settled = async (store: AppStore) => {
+  while (store.get().save.phase === 'saving') await new Promise((r) => setTimeout(r, 1))
 }

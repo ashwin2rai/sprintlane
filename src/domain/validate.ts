@@ -1,4 +1,4 @@
-/** Validation for the versioned JSON contract. Used for imports, Drive and local recovery. */
+/** Validation for the versioned JSON contract. Used for imports and for everything read back from storage. */
 import {
   SCHEMA_VERSION,
   type ClosingSummary,
