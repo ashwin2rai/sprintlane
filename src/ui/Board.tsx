@@ -12,10 +12,24 @@ import { scrollMotion } from './motion'
 
 const STATUSES: Status[] = ['todo', 'in_progress', 'completed']
 
-const QUICK: Record<Status, { to: Status; icon: IconName; label: string }> = {
-  todo: { to: 'in_progress', icon: 'arrow', label: 'Start' },
-  in_progress: { to: 'completed', icon: 'check', label: 'Complete' },
-  completed: { to: 'in_progress', icon: 'back', label: 'Return to In Progress' },
+interface Quick {
+  to: Status
+  icon: IconName
+  label: string
+  look: 'forward' | 'finish' | 'return'
+}
+
+/**
+ * One-tap actions per lane. With two, they take opposite bottom corners so that
+ * the middle of the card stays free for opening it.
+ */
+const QUICK: Record<Status, Quick[]> = {
+  todo: [{ to: 'in_progress', icon: 'arrow', label: 'Start', look: 'forward' }],
+  in_progress: [
+    { to: 'todo', icon: 'arrowLeft', label: 'Return to To Do', look: 'return' },
+    { to: 'completed', icon: 'check', label: 'Complete', look: 'finish' },
+  ],
+  completed: [{ to: 'in_progress', icon: 'back', label: 'Return to In Progress', look: 'return' }],
 }
 
 interface CardProps {
@@ -28,7 +42,6 @@ interface CardProps {
 
 const Card = memo(({ ticket, lifted, arrived, onOpen, onQuick }: CardProps) => {
   const { done, total } = checklistCount(ticket.description)
-  const quick = QUICK[ticket.status]
   return (
     <li
       className={`card${lifted ? ' lifted' : ''}${arrived ? ' arrived' : ''}`}
@@ -42,14 +55,19 @@ const Card = memo(({ ticket, lifted, arrived, onOpen, onQuick }: CardProps) => {
           </span>
         )}
       </button>
-      <button
-        className={`card-action ${ticket.status}`}
-        data-quick
-        aria-label={`${quick.label}: ${ticket.title}`}
-        onClick={() => onQuick(ticket.id, quick.to)}
-      >
-        <Icon name={quick.icon} />
-      </button>
+      <div className={`card-actions${QUICK[ticket.status].length > 1 ? ' pair' : ''}`}>
+        {QUICK[ticket.status].map(({ to, icon, label, look }) => (
+          <button
+            key={to}
+            data-quick
+            className={`card-action ${look}`}
+            aria-label={`${label}: ${ticket.title}`}
+            onClick={() => onQuick(ticket.id, to)}
+          >
+            <Icon name={icon} />
+          </button>
+        ))}
+      </div>
     </li>
   )
 })

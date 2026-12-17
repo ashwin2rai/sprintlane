@@ -138,6 +138,35 @@ test.describe('one-tap actions', () => {
     expect((await titles(laneOf(page, 'in_progress'))).at(-1)).toBe(title)
     await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '2')
   })
+  for (const width of [320, 390]) {
+    test(`send In Progress work back to To Do with one tap (${width}px)`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 740 })
+      await openApp(page)
+      const title = 'Review project requirements'
+      const back = page.getByRole('button', { name: `Return to To Do: ${title}` })
+      const done = page.getByRole('button', { name: `Complete: ${title}` })
+      const count = card(page, title).locator('.card-count')
+      const [b, d, c] = [await centre(back), await centre(done), await centre(count)]
+      for (const { box } of [b, d]) {
+        expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44)
+      }
+      expect(b.box.x + b.box.width).toBeLessThanOrEqual(c.box.x + 0.5)
+      expect(c.box.x + c.box.width).toBeLessThanOrEqual(d.box.x + 0.5)
+      // The middle of the card still opens it.
+      const middle = await centre(card(page, title))
+      await page.touchscreen.tap(middle.x, middle.y)
+      await expect(page.getByRole('dialog')).toBeVisible()
+      await closeTop(page)
+      await page.touchscreen.tap(b.x, b.y)
+      expect(await titles(laneOf(page, 'todo'))).toEqual([...TODO, title])
+      expect(await titles(laneOf(page, 'in_progress'))).toEqual(['Investigate performance issue'])
+      await expect(count).toHaveText('2/4')
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+      expect(await boardLeft(page)).toBe(0)
+      await page.getByRole('button', { name: 'Undo' }).tap()
+      expect((await titles(laneOf(page, 'in_progress')))[0]).toBe(title)
+    })
+  }
   test('return completed work to In Progress in the same sprint', async ({ page }) => {
     await openApp(page)
     await page.getByRole('button', { name: 'Show In Progress and Completed' }).tap()

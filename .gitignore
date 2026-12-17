@@ -235,3 +235,6 @@ playwright-report/
 !.env.e2e
 # Exported personal workspaces must never be committed
 sprintlane-*.json
+
+# Private imports
+/tmp/

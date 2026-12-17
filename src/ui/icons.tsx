@@ -16,6 +16,7 @@ const paths = {
   ),
   plus: <path d="M12 5v14M5 12h14" />,
   arrow: <path d="M4 12h15m-6-6 6 6-6 6" />,
+  arrowLeft: <path d="M20 12H5m6-6-6 6 6 6" />,
   check: <path d="m5 13 4.5 4.5L19 7" />,
   back: <path d="M9 7 4 12l5 5M4 12h11a5 5 0 0 1 0 10h-2" transform="translate(0 -3)" />,
   chevron: <path d="m6 9 6 6 6-6" />,

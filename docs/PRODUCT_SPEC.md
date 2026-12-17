@@ -66,6 +66,7 @@ Cards show a wrapping title, optional checklist fraction and a thumb-friendly ac
 | Tap card body | Open details |
 | Tap arrow in To Do | Move to In Progress |
 | Tap checkmark in In Progress | Move to Completed |
+| Tap left arrow in In Progress | Move back to the end of To Do |
 | Tap return arrow in Completed | Move back to In Progress within this active sprint |
 | Ordinary horizontal swipe, even over a card | Scroll board without changing status |
 | Ordinary vertical swipe | Scroll the touched lane |
