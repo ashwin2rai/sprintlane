@@ -126,12 +126,12 @@ test('appearance follows the system and can be overridden for good', async ({ pa
   await page.emulateMedia({ colorScheme: 'dark' })
   await openApp(page)
   const colour = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor)
-  expect(await colour()).toBe('rgb(18, 18, 20)')
+  expect(await colour()).toBe('rgb(12, 19, 34)')
   await page.getByRole('button', { name: 'More', exact: true }).tap()
   await page.getByRole('button', { name: 'Light' }).tap()
-  expect(await colour()).toBe('rgb(245, 245, 247)')
+  expect(await colour()).toBe('rgb(237, 242, 249)')
   await page.reload()
-  expect(await colour()).toBe('rgb(245, 245, 247)')
+  expect(await colour()).toBe('rgb(237, 242, 249)')
 })
 
 test('focus returns to the card after closing details with the keyboard', async ({ page }) => {

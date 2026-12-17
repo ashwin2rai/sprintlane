@@ -150,8 +150,14 @@ test.describe('one-tap actions', () => {
       for (const { box } of [b, d]) {
         expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44)
       }
-      expect(b.box.x + b.box.width).toBeLessThanOrEqual(c.box.x + 0.5)
-      expect(c.box.x + c.box.width).toBeLessThanOrEqual(d.box.x + 0.5)
+      expect(b.box.x + b.box.width).toBeLessThanOrEqual(d.box.x + 0.5)
+      // Beside or above the actions, the count never lies under their touch areas.
+      const overlaps = (p: typeof c.box, q: typeof c.box) =>
+        p.x + 0.5 < q.x + q.width &&
+        q.x + 0.5 < p.x + p.width &&
+        p.y + 0.5 < q.y + q.height &&
+        q.y + 0.5 < p.y + p.height
+      expect([overlaps(c.box, b.box), overlaps(c.box, d.box)]).toEqual([false, false])
       // The middle of the card still opens it.
       const middle = await centre(card(page, title))
       await page.touchscreen.tap(middle.x, middle.y)
@@ -350,6 +356,36 @@ test('ticket actions move and reorder without dragging', async ({ page }) => {
   await closeTop(page)
   expect((await titles(laneOf(page, 'in_progress'))).at(-1)).toBe('Organize project files')
 })
+
+for (const [width, font] of [
+  [320, 16],
+  [360, 16],
+  [390, 16],
+  [390, 24],
+] as const) {
+  test(`a 100/100 count clears both actions (${width}px, ${font}px text)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 740 })
+    await openApp(page)
+    const c = card(page, 'Review project requirements')
+    await c.locator('.card-body').tap()
+    await page.getByRole('button', { name: 'Edit description' }).tap()
+    await page.getByLabel('Description in Markdown').fill('- [x] done\n'.repeat(100))
+    await page.getByRole('button', { name: 'Done', exact: true }).tap()
+    await closeTop(page)
+    await page.addStyleTag({ content: `html { font-size: ${font}px }` })
+    const count = c.locator('.card-count')
+    await expect(count).toHaveText('100/100')
+    const box = (await count.boundingBox())!
+    for (const action of await c.locator('.card-action').all()) {
+      const a = (await action.boundingBox())!
+      const apart =
+        box.x + box.width <= a.x + 0.5 ||
+        a.x + a.width <= box.x + 0.5 ||
+        box.y + box.height <= a.y + 0.5
+      expect(apart).toBe(true)
+    }
+  })
+}
 
 test('very long titles wrap without overflow', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 })

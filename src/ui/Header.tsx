@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { useAppState, useUi } from './context'
 import { exportWorkspace } from './export'
-import { Icon } from './icons'
+import { BrandMark, Icon } from './icons'
 
 /** Appears only when changes are not safely stored. */
 const StorageWarning = () => {
@@ -71,6 +71,7 @@ export const Header = ({ title, children }: { title: string; children?: ReactNod
   return (
     <header className="header">
       <div className="header-row">
+        <BrandMark />
         <h1>{title}</h1>
         <button className="icon-button" aria-label="Search" onClick={() => open({ type: 'search' })}>
           <Icon name="search" size={24} />

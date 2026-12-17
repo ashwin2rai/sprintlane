@@ -1,0 +1,91 @@
+/* Sprintlane • visual prototype. Load AFTER src/ui/styles.css, unlayered. */
+:root, :root[data-theme] {
+  --page:#edf2f9; --surface:#fff; --text:#152441; --muted:#53637b;
+  --action:#174dc7; --on-action:#fff; --tint:#e6efff; --line:#d9e2ef;
+  --lane:#e0e9f6; --working:#f6ecdb; --finished:#ddede8;
+  --amber:#b86a02; --green:#087457; --mint:#ddf7ed;
+  --shadow:0 1px 2px #10294a12,0 4px 10px #10294a06;
+  --hero-a:#153484; --hero-b:#285de2; --panel:#ffffff1a;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme='light']){
+    --page:#0c1322; --surface:#202d43; --text:#f3f7ff; --muted:#b1c1da;
+    --action:#a8c6ff; --on-action:#101e34; --tint:#283f68; --line:#35445b;
+    --lane:#131f34; --working:#262329; --finished:#102d2b;
+    --amber:#ffc265; --green:#75e3ba; --mint:#17483f;
+    --shadow:0 2px 6px #0002; --hero-a:#172c5a; --hero-b:#224797;
+  }
+}
+:root[data-theme='dark']{
+  --page:#0c1322; --surface:#202d43; --text:#f3f7ff; --muted:#b1c1da;
+  --action:#a8c6ff; --on-action:#101e34; --tint:#283f68; --line:#35445b;
+  --lane:#131f34; --working:#262329; --finished:#102d2b;
+  --amber:#ffc265; --green:#75e3ba; --mint:#17483f;
+  --shadow:0 2px 6px #0002; --hero-a:#172c5a; --hero-b:#224797;
+}
+/* A single band. Progress remains a sibling of the header. */
+.header {
+  background:linear-gradient(112deg,var(--hero-a),var(--hero-b));
+  padding:calc(env(safe-area-inset-top) + 12px) 14px 13px 18px;
+}
+.header-row { gap:4px; color:white }
+.header h1 { font-weight:750; letter-spacing:-.04em }
+.header h1::before {
+  content:""; display:inline-block; width:23px; height:22px; margin-right:10px;
+  background:linear-gradient(white,white) left top/5px 100% no-repeat,
+    linear-gradient(#ffffffd9,#ffffffd9) center top/5px 70% no-repeat,
+    linear-gradient(#ffffffac,#ffffffac) right top/5px 43% no-repeat;
+}
+.header-row .icon-button { background:var(--panel); border-radius:50% }
+.header-row .icon-button:focus-visible,.header .banner button:focus-visible { outline-color:currentColor }
+.header-sub { color:#ebf2ff; font-size:.875rem; font-weight:500; margin-top:4px; font-variant-numeric:tabular-nums }
+.header .banner:not(.warning) { background:var(--surface); color:var(--text) }
+.progress { height:5px; margin:0 0 12px; border-radius:0; background:var(--line) }
+.progress div { background:var(--green); border-radius:0 3px 3px 0 }
+.lane { border-color:transparent; border-radius:18px }
+.lane:has(.dot.in_progress) { background:var(--working) }
+.lane:has(.dot.completed) { background:var(--finished) }
+.lane.target { border-color:var(--action) }
+.lane-head { gap:5px; letter-spacing:-.025em; padding:10px 8px; font-weight:700 }
+.lane-count,.section-count { font-size:.8125rem; font-variant-numeric:tabular-nums; font-weight:600 }
+.lane-count { padding:1px 5px; background:var(--surface); border-radius:7px }
+.dot { width:9px; height:9px }
+.card { border-color:transparent; border-radius:13px }
+.card-body,.card-body:has(+ .pair) { padding:10px 10px 44px }
+.card-title { font-weight:550; letter-spacing:-.015em; line-height:1.32 }
+.card-action,.pair .card-action:first-child { align-items:center; justify-content:center; padding:0 }
+.card-action .icon { width:29px; height:29px; padding:5px; border-radius:50%; background:var(--tint); stroke-width:2.3 }
+.card-action.finish .icon { background:var(--mint) }
+.card-action.return .icon { background:transparent }
+.card-count { bottom:12px; font-weight:600; line-height:20px }
+.card-body:has(+ .pair) .card-count { left:50%; transform:translateX(-50%) }
+.card-body:has(+ .pair):has(.card-count) { padding-bottom:44px }
+.card-action:active .icon,.header-row .icon-button:active { opacity:.75 }
+.stops button::before { width:18px; height:4px; border-radius:4px }
+.stops button[aria-current='true']::before { width:28px }
+.tabs { border:0; box-shadow:0 -1px 0 var(--line) }
+.tabs button { font-weight:600; gap:3px }
+.tabs button[aria-current] .icon { width:56px; height:28px; padding:3px 16px; background:var(--tint); border-radius:20px }
+.tabs button:not([aria-current]) .icon { width:22px; height:22px }
+.section:not(.nested) { border:0; box-shadow:var(--shadow); border-radius:16px }
+.section-name,.sheet-head h2 { letter-spacing:-.025em }
+.section-head:has(.pill) { box-shadow:inset 4px 0 var(--action) }
+.section-head .pill { color:var(--green); background:var(--mint) }
+.section.new-sprint { background:var(--tint); color:var(--action); box-shadow:none }
+.row-main { font-size:.9375rem }
+.sheet { border-radius:22px 22px 0 0 }
+.title-field { letter-spacing:-.025em }
+@media(max-width:359px){
+  .lane-head { padding-inline:5px; gap:4px }
+  .lane-scroll { padding-inline:4px }
+  .header h1::before { display:none }
+}
+@media(prefers-reduced-motion:no-preference){
+  .card-action .icon { transition:transform 120ms ease-out }
+  .card-action:active .icon { transform:scale(.9) }
+}
+/* Keep large checklist fractions above the paired actions on small cards. */
+.card:has(.pair):not(.drag-ghost) { container-type:inline-size }
+@container (max-width:165px) {
+  .card-body:has(+ .pair) .card-count { position:static; transform:none; margin-top:4px }
+}

@@ -16,9 +16,10 @@ export const applyTheme = (theme: Theme) => {
   const root = document.documentElement
   if (theme === 'system') delete root.dataset.theme
   else root.dataset.theme = theme
+  // The header's leading colour, so the status bar continues it. Also in index.html.
   for (const meta of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) {
     const scheme = theme === 'system' ? meta.dataset.scheme : theme
-    meta.content = scheme === 'dark' ? '#121214' : '#F5F5F7'
+    meta.content = scheme === 'dark' ? '#172C5A' : '#153484'
   }
 }
 

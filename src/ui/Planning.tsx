@@ -120,7 +120,10 @@ interface SectionProps {
 }
 
 const Section = (p: SectionProps) => (
-  <section className={p.nested ? 'section nested' : 'section'} aria-label={p.name}>
+  <section
+    className={`section${p.nested ? ' nested' : ''}${p.pill ? ' current' : ''}`}
+    aria-label={p.name}
+  >
     <div className="section-head">
       <button className="section-toggle" aria-expanded={p.open} onClick={p.onToggle}>
         <span className="section-text">
@@ -134,16 +137,18 @@ const Section = (p: SectionProps) => (
           {p.note && <span className="section-note">{p.note}</span>}
         </span>
       </button>
-      {p.actions}
-      {/* Pointer convenience only: the heading button above is the accessible control. */}
-      <button
-        className={`icon-button chevron${p.open ? ' open' : ''}`}
-        tabIndex={-1}
-        aria-hidden="true"
-        onClick={p.onToggle}
-      >
-        <Icon name="chevron" />
-      </button>
+      <div className="section-actions">
+        {p.actions}
+        {/* Pointer convenience only: the heading button above is the accessible control. */}
+        <button
+          className={`icon-button chevron${p.open ? ' open' : ''}`}
+          tabIndex={-1}
+          aria-hidden="true"
+          onClick={p.onToggle}
+        >
+          <Icon name="chevron" />
+        </button>
+      </div>
     </div>
     {p.open && p.children}
   </section>

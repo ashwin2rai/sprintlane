@@ -7,14 +7,26 @@
       content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"
     />
     <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" content="#F5F5F7" media="(prefers-color-scheme: light)" data-scheme="light" />
-    <meta name="theme-color" content="#121214" media="(prefers-color-scheme: dark)" data-scheme="dark" />
+    <meta name="theme-color" content="#153484" media="(prefers-color-scheme: light)" data-scheme="light" />
+    <meta name="theme-color" content="#172C5A" media="(prefers-color-scheme: dark)" data-scheme="dark" />
     <meta name="description" content="A personal, phone-first sprint organizer." />
     <meta name="referrer" content="strict-origin-when-cross-origin" />
     <link rel="icon" href="%BASE_URL%icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="%BASE_URL%icon-180.png" />
     <link rel="manifest" href="%BASE_URL%app.webmanifest" />
     <title>Sprintlane</title>
+    <!-- First paint: the page colours of src/ui/styles.css and the choice read by src/ui/theme.ts. -->
+    <style>
+      html { background: #edf2f9; }
+      @media (prefers-color-scheme: dark) { html:not([data-theme='light']) { background: #0c1322; } }
+      html[data-theme='dark'] { background: #0c1322; }
+    </style>
+    <script>
+      try {
+        const theme = localStorage.getItem('sprintlane:theme')
+        if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme
+      } catch {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

@@ -36,6 +36,15 @@ const paths = {
 
 export type IconName = keyof typeof paths
 
+/** The bars of public/icon.svg, for the header. */
+export const BrandMark = () => (
+  <svg className="brand" viewBox="36 42 108 96" fill="currentColor" aria-hidden="true">
+    <rect x="36" y="42" width="30" height="96" rx="9" />
+    <rect x="75" y="42" width="30" height="66" rx="9" opacity=".85" />
+    <rect x="114" y="42" width="30" height="40" rx="9" opacity=".7" />
+  </svg>
+)
+
 export const Icon = ({ name, size = 22 }: { name: IconName; size?: number }) => (
   <svg
     className="icon"

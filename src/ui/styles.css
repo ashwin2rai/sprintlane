@@ -1,58 +1,79 @@
 :root {
   color-scheme: light;
-  --page: #f5f5f7;
+  --page: #edf2f9;
   --surface: #ffffff;
-  --lane: #f0f0f4;
-  --text: #171719;
-  --muted: #62626b;
-  --line: #dcdce2;
-  --action: #2563eb;
+  --text: #152441;
+  --muted: #53637b;
+  --line: #d9e2ef;
+  --action: #174dc7;
   --on-action: #ffffff;
-  --tint: #ebf1ff;
-  --amber: #f5a524;
-  --green: #1f7a35;
+  --tint: #e6efff;
+  --green: #087457;
+  --mint: #ddf7ed;
+  --amber: #b86a02;
   --danger: #c62828;
   --warn: #fff3d6;
-  --shadow: 0 1px 2px rgb(0 0 0 / 6%);
+  /* Lane wells */
+  --todo: #e0e9f6;
+  --working: #f6ecdb;
+  --finished: #ddede8;
+  --hero-a: #153484;
+  --hero-b: #285de2;
+  --toast: #152441;
+  /* For cards only: it marks what can be picked up. One small blur keeps repaints cheap. */
+  --shadow: 0 1px 2px rgb(16 41 74 / 14%);
   --gap: 12px;
   --tabs: 58px;
   --vvh: 100dvh;
   --vvt: 0px;
 }
+/* The same dark values twice: CSS cannot share one block between a media query and an attribute. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
     color-scheme: dark;
-    --page: #121214;
-    --surface: #222225;
-    --lane: #19191c;
-    --text: #f5f5f7;
-    --muted: #a5a5ae;
-    --line: #35353a;
-    --action: #91a7ff;
-    --on-action: #121214;
-    --tint: #2a3157;
-    --amber: #ffbf4d;
-    --green: #5fd07a;
-    --danger: #ff8a80;
-    --warn: #3d3216;
+    --page: #0c1322;
+    --surface: #202d43;
+    --text: #f3f7ff;
+    --muted: #b1c1da;
+    --line: #35445b;
+    --action: #a8c6ff;
+    --on-action: #101e34;
+    --tint: #283f68;
+    --green: #75e3ba;
+    --mint: #17483f;
+    --amber: #ffc265;
+    --danger: #ff9a91;
+    --warn: #463716;
+    --todo: #131f34;
+    --working: #262329;
+    --finished: #102d2b;
+    --hero-a: #172c5a;
+    --hero-b: #224797;
+    --toast: #34466a;
     --shadow: none;
   }
 }
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --page: #121214;
-  --surface: #222225;
-  --lane: #19191c;
-  --text: #f5f5f7;
-  --muted: #a5a5ae;
-  --line: #35353a;
-  --action: #91a7ff;
-  --on-action: #121214;
-  --tint: #2a3157;
-  --amber: #ffbf4d;
-  --green: #5fd07a;
-  --danger: #ff8a80;
-  --warn: #3d3216;
+  --page: #0c1322;
+  --surface: #202d43;
+  --text: #f3f7ff;
+  --muted: #b1c1da;
+  --line: #35445b;
+  --action: #a8c6ff;
+  --on-action: #101e34;
+  --tint: #283f68;
+  --green: #75e3ba;
+  --mint: #17483f;
+  --amber: #ffc265;
+  --danger: #ff9a91;
+  --warn: #463716;
+  --todo: #131f34;
+  --working: #262329;
+  --finished: #102d2b;
+  --hero-a: #172c5a;
+  --hero-b: #224797;
+  --toast: #34466a;
   --shadow: none;
 }
 
@@ -171,7 +192,7 @@ textarea {
   display: grid;
   grid-template-columns: 1fr 1fr;
   background: var(--surface);
-  border-top: 1px solid var(--line);
+  box-shadow: 0 -1px 0 var(--line);
   padding-bottom: env(safe-area-inset-bottom);
 }
 :root[data-keyboard] .tabs {
@@ -182,14 +203,25 @@ textarea {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
+  gap: 3px;
   min-height: var(--tabs);
+  padding: 4px 0;
   color: var(--muted);
   font-size: 0.75rem;
-  font-weight: 500;
+  font-weight: 600;
+}
+.tabs .icon {
+  box-sizing: border-box;
+  width: 56px;
+  height: 28px;
+  padding: 3px 0;
+  border-radius: 14px;
 }
 .tabs button[aria-current] {
   color: var(--action);
+}
+.tabs button[aria-current] .icon {
+  background: var(--tint);
 }
 .tabs button:focus-visible {
   outline-offset: -4px;
@@ -198,18 +230,38 @@ textarea {
 /* ---- header ---- */
 .header {
   flex: none;
-  padding: calc(env(safe-area-inset-top) + 10px) 8px 0 16px;
+  padding: calc(env(safe-area-inset-top) + 12px) 14px 13px 16px;
+  background: linear-gradient(112deg, var(--hero-a), var(--hero-b));
 }
 .header-row {
   display: flex;
   align-items: center;
+  gap: 6px;
+  color: #ffffff;
+}
+.header-row .icon-button {
+  border-radius: 50%;
+  background: rgb(255 255 255 / 12%);
+}
+.header-row .icon-button:active {
+  background: rgb(255 255 255 / 24%);
+}
+.header-row :focus-visible {
+  outline-color: currentColor;
+}
+/* The three bars of the app icon. */
+.brand {
+  flex: none;
+  width: 24px;
+  height: 22px;
+  margin-right: 4px;
 }
 .header h1 {
   flex: 1;
   min-width: 0;
   font-size: clamp(1.5rem, 7.6vw, 1.875rem);
   line-height: 1.15;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.035em;
   overflow-wrap: anywhere;
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -230,33 +282,35 @@ textarea {
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 0 12px;
-  padding-right: 8px;
-  color: var(--muted);
+  margin-top: 4px;
+  color: #ebf2ff;
   font-size: 0.875rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
 }
 .progress {
   flex: none;
-  height: 7px;
-  margin: 7px 16px 12px;
-  border-radius: 4px;
+  height: 5px;
+  margin-bottom: 12px;
   background: var(--line);
-  overflow: hidden;
 }
 .progress div {
   height: 100%;
-  border-radius: 4px;
-  background: var(--action);
-  transition: width 0.25s;
+  border-radius: 0 3px 3px 0;
+  background: var(--green);
+  transition: width 0.24s;
 }
 .banner {
-  margin: 8px 8px 2px 0;
-  padding: 8px 12px 2px;
-  border-radius: 12px;
-  background: var(--tint);
+  margin-top: 10px;
+  padding: 9px 12px 2px;
+  border-radius: 13px;
+  background: var(--surface);
   font-size: 0.875rem;
 }
 .banner.warning {
+  border-left: 5px solid var(--amber);
   background: var(--warn);
+  font-weight: 500;
 }
 .banner-actions {
   display: flex;
@@ -292,11 +346,17 @@ textarea {
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  background: var(--lane);
+  border: 1px solid transparent;
+  border-radius: 18px;
+  background: var(--todo);
   scroll-snap-align: start;
   scroll-snap-stop: always;
+}
+.lane[data-lane='in_progress'] {
+  background: var(--working);
+}
+.lane[data-lane='completed'] {
+  background: var(--finished);
 }
 .lane:nth-child(3) {
   scroll-snap-align: none;
@@ -308,24 +368,37 @@ textarea {
 .lane-head {
   flex: none;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 7px;
-  padding: 11px 11px 9px;
+  gap: 6px;
+  padding: 10px 9px 9px;
   font-size: 0.9375rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
   line-height: 1.25;
 }
+/* Wraps between words first; the count moves down only if a word needs the room. */
 .lane-name {
-  flex: 1;
-  min-width: 0;
+  flex: 1 1 0;
+  min-width: min-content;
+}
+.lane-count,
+.section-count {
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 .lane-count {
-  color: var(--muted);
-  font-weight: 500;
+  margin-left: auto;
+  padding: 1px 6px;
+  border-radius: 7px;
+  background: var(--surface);
 }
 .dot {
   flex: none;
-  width: 10px;
-  height: 10px;
+  width: 9px;
+  height: 9px;
   border-radius: 50%;
   background: var(--action);
 }
@@ -358,10 +431,11 @@ textarea {
 .card {
   position: relative;
   flex: none;
-  border: 1px solid var(--line);
-  border-radius: 12px;
+  border: 1px solid transparent;
+  border-radius: 13px;
   background: var(--surface);
   box-shadow: var(--shadow);
+  container-type: inline-size;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
@@ -370,25 +444,28 @@ textarea {
   display: flex;
   flex-direction: column;
   width: 100%;
-  min-height: 64px;
-  padding: 9px 11px 32px;
+  padding: 10px 10px 44px;
   border-radius: inherit;
 }
 .card-title {
   display: block;
   font-size: 0.9375rem;
-  line-height: 1.3;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1.32;
   overflow-wrap: anywhere;
   hyphens: auto;
   -webkit-hyphens: auto;
-  hyphenate-limit-chars: 10 4 4;
+  hyphenate-limit-chars: 12 4 4;
 }
 .card-count {
   position: absolute;
-  left: 11px;
-  bottom: 9px;
+  left: 10px;
+  bottom: 12px;
   color: var(--muted);
   font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 20px;
   font-variant-numeric: tabular-nums;
 }
 .card-actions {
@@ -401,32 +478,53 @@ textarea {
 .card-actions.pair {
   justify-content: space-between;
 }
-.card-body:has(+ .pair) {
-  padding-bottom: 38px;
-}
 .card-body:has(+ .pair) .card-count {
-  left: 46px;
+  left: 50%;
+  transform: translateX(-50%);
 }
+/* Too little room between two actions: the count takes a line under the title.
+   In rem, so enlarged text moves it too. */
+@container (max-width: 9.5rem) {
+  .card-body:has(+ .pair) .card-count {
+    position: static;
+    margin-top: 4px;
+    transform: none;
+  }
+}
+/* The hit area stays 46 × 44; the visible circle inside it is smaller. */
 .card-action {
   pointer-events: auto;
   width: 46px;
   height: 44px;
   display: flex;
-  align-items: flex-end;
-  justify-content: flex-end;
-  padding: 0 11px 8px 0;
-  border-radius: 12px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 13px;
   color: var(--action);
 }
-.pair .card-action:first-child {
-  justify-content: flex-start;
-  padding: 0 0 8px 10px;
+.card-action .icon {
+  width: 30px;
+  height: 30px;
+  padding: 5px;
+  border-radius: 50%;
+  background: var(--tint);
+  stroke-width: 2.3;
+  transition: transform 0.12s ease-out;
+}
+.card-action:active .icon {
+  transform: scale(0.88);
 }
 .card-action.finish {
   color: var(--green);
 }
+.card-action.finish .icon {
+  background: var(--mint);
+}
 .card-action.return {
   color: var(--muted);
+}
+.card-action.return .icon {
+  background: none;
 }
 /* Out of the flow but still mounted, so its touch keeps reporting. */
 .card.lifted {
@@ -447,7 +545,7 @@ textarea {
 .drop-gap {
   flex: none;
   border: 2px dashed var(--action);
-  border-radius: 12px;
+  border-radius: 13px;
   background: var(--tint);
   opacity: 0.7;
 }
@@ -458,6 +556,7 @@ textarea {
   left: 0;
   list-style: none;
   pointer-events: none;
+  border-color: var(--action);
   box-shadow: 0 10px 28px rgb(0 0 0 / 28%);
   will-change: transform;
 }
@@ -467,7 +566,7 @@ textarea {
   gap: 8px;
   width: 100%;
   min-height: 48px;
-  padding: 0 8px;
+  padding: 0 9px;
   color: var(--action);
   font-size: 0.9375rem;
   font-weight: 600;
@@ -480,7 +579,7 @@ textarea {
   align-items: center;
   margin-top: 8px;
   border: 2px solid var(--action);
-  border-radius: 12px;
+  border-radius: 13px;
   background: var(--surface);
   scroll-margin: 12px;
 }
@@ -511,13 +610,15 @@ textarea {
 }
 .stops button::before {
   content: '';
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
+  width: 16px;
+  height: 4px;
+  border-radius: 2px;
   background: var(--muted);
   opacity: 0.45;
+  transition: width 0.18s;
 }
 .stops button[aria-current='true']::before {
+  width: 28px;
   background: var(--action);
   opacity: 1;
 }
@@ -528,9 +629,12 @@ textarea {
   :root {
     --gap: 8px;
   }
+  .brand {
+    display: none;
+  }
   .lane-head {
     gap: 5px;
-    padding-inline: 8px;
+    padding-inline: 6px;
     font-size: 0.875rem;
   }
   .lane-scroll {
@@ -541,7 +645,9 @@ textarea {
   }
   .segmented button {
     gap: 4px;
+    padding: 0 2px;
     font-size: 0.8125rem;
+    letter-spacing: -0.02em;
   }
 }
 @media (min-width: 720px) {
@@ -581,24 +687,45 @@ textarea {
   padding: 12px 12px 24px;
 }
 .section {
+  position: relative;
   margin-bottom: 12px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: 16px;
   background: var(--surface);
   overflow: hidden;
 }
+/* Above the rows, which are opaque to hide their swipe actions. */
+.section.current::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  inset: 0 auto 0 0;
+  width: 4px;
+  background: var(--action);
+  pointer-events: none;
+}
+.section.current .pill {
+  background: var(--mint);
+  color: var(--green);
+}
 .section.nested {
   margin: 0;
-  border-width: 1px 0 0;
+  border-top: 1px solid var(--line);
   border-radius: 0;
 }
+/* Enlarged text sends the controls to a second line instead of crushing the name. */
 .section-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
   padding-right: 4px;
 }
+.section-actions {
+  display: flex;
+  align-items: center;
+}
 .section-toggle {
-  flex: 1;
+  flex: 1 1 8.5rem;
   min-width: 0;
   display: flex;
   align-items: center;
@@ -623,14 +750,12 @@ textarea {
   min-width: 0;
   font-size: 1.0625rem;
   font-weight: 700;
+  letter-spacing: -0.02em;
   overflow-wrap: break-word;
 }
 .nested .section-name {
   font-size: 1rem;
   font-weight: 600;
-}
-.section-count {
-  color: var(--muted);
 }
 .section-note {
   display: block;
@@ -675,8 +800,9 @@ textarea {
   display: block;
   width: 100%;
   min-height: 48px;
-  padding: 12px 14px;
+  padding: 13px 14px;
   background: var(--surface);
+  font-size: 0.9375rem;
   overflow-wrap: anywhere;
   touch-action: pan-y;
   user-select: none;
@@ -734,13 +860,14 @@ textarea {
   border-top: 1px solid var(--line);
   color: var(--muted);
 }
-.new-sprint {
+.section.new-sprint {
   display: flex;
   align-items: center;
   gap: 8px;
   width: 100%;
   min-height: 54px;
   padding: 0 12px;
+  background: var(--tint);
   color: var(--action);
   font-weight: 600;
 }
@@ -763,7 +890,7 @@ textarea {
 .scrim {
   position: absolute;
   inset: 0;
-  background: rgb(0 0 0 / 42%);
+  background: rgb(8 18 40 / 48%);
   animation: fade 0.18s;
 }
 .sheet {
@@ -773,7 +900,7 @@ textarea {
   width: 100%;
   max-width: 640px;
   max-height: calc(100% - 36px - env(safe-area-inset-top));
-  border-radius: 20px 20px 0 0;
+  border-radius: 22px 22px 0 0;
   background: var(--page);
   animation: rise 0.22s ease-out;
   outline: 0;
@@ -824,6 +951,7 @@ textarea {
 .sheet-head h2 {
   min-width: 0;
   font-size: 1.25rem;
+  letter-spacing: -0.025em;
   overflow-wrap: anywhere;
 }
 .sheet-body {
@@ -873,6 +1001,7 @@ textarea {
   background: none;
   font-size: 1.375rem;
   font-weight: 700;
+  letter-spacing: -0.025em;
   line-height: 1.25;
 }
 .title-field:focus-visible {
@@ -885,8 +1014,7 @@ textarea {
 .facts,
 .choices,
 .radios {
-  border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: 16px;
   background: var(--surface);
   overflow: hidden;
 }
@@ -930,8 +1058,8 @@ textarea {
   display: flex;
   gap: 4px;
   padding: 4px;
-  border-radius: 12px;
-  background: var(--lane);
+  border-radius: 14px;
+  background: var(--todo);
 }
 .segmented button {
   flex: 1 1 auto;
@@ -942,31 +1070,33 @@ textarea {
   gap: 6px;
   min-height: 44px;
   padding: 0 4px;
-  border-radius: 9px;
+  border-radius: 11px;
   font-size: 0.875rem;
   font-weight: 500;
   text-align: center;
 }
 .segmented button[aria-pressed='true'] {
-  background: var(--surface);
-  box-shadow: 0 0 0 1.5px var(--action);
+  background: var(--tint);
+  box-shadow: inset 0 0 0 1.5px var(--action);
+  color: var(--action);
   font-weight: 700;
 }
 .facts .segmented {
   border-radius: 0;
+  background: none;
 }
 .description-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: -8px;
 }
 .description-head h3 {
   margin: 0;
 }
 .description-head .icon-button {
+  border-radius: 50%;
+  background: var(--tint);
   color: var(--action);
-  margin-right: -12px;
 }
 .text-field {
   flex: 1 0 auto;
@@ -1063,8 +1193,8 @@ textarea {
   border-radius: 6px;
 }
 .task-box input:checked::before {
-  border-color: var(--action);
-  background: var(--action);
+  border-color: var(--green);
+  background: var(--green);
 }
 .task-box input:checked::after {
   content: '';
@@ -1083,14 +1213,14 @@ textarea {
 .markdown code {
   padding: 1px 5px;
   border-radius: 5px;
-  background: var(--lane);
+  background: var(--todo);
   font-size: 0.875em;
 }
 .markdown pre {
   padding: 12px;
   border: 1px solid var(--line);
   border-radius: 10px;
-  background: var(--lane);
+  background: var(--todo);
   overflow-x: auto;
 }
 .markdown pre code {
@@ -1171,8 +1301,7 @@ textarea {
 }
 .totals > div {
   padding: 10px 14px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: 16px;
   background: var(--surface);
 }
 .totals dt {
@@ -1182,6 +1311,7 @@ textarea {
 .totals dd {
   font-size: 1.5rem;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 .form,
 .form label {
@@ -1300,8 +1430,7 @@ label.form {
   font-size: 1rem;
 }
 .search-results .rows {
-  border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: 16px;
   background: var(--surface);
   overflow: hidden;
 }
@@ -1334,16 +1463,13 @@ label.form {
   min-height: 46px;
   padding: 4px 8px 4px 16px;
   border-radius: 14px;
-  background: #2c2c31;
-  color: #f5f5f7;
+  background: var(--toast);
+  color: #f3f7ff;
   font-size: 0.9375rem;
   overflow-wrap: anywhere;
   box-shadow: 0 6px 20px rgb(0 0 0 / 30%);
   pointer-events: auto;
   animation: rise 0.18s ease-out;
-}
-:root[data-theme='dark'] .toast {
-  background: #3a3a40;
 }
 .toast span {
   padding-right: 8px;
@@ -1351,7 +1477,7 @@ label.form {
 .toast button {
   min-width: 52px;
   min-height: 44px;
-  color: #a9baff;
+  color: #a8c6ff;
   font-weight: 700;
   text-align: center;
 }
